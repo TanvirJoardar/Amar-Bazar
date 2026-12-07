@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -159,17 +160,21 @@ private fun UnitPriceItemCard(
     var monthlyQtyText by remember(item.id) {
         mutableStateOf(if (isDirect) "1" else formatEditableDecimal(item.buyQty))
     }
+    var isPriceFocused by remember(item.id) { mutableStateOf(false) }
+    var isQtyFocused by remember(item.id) { mutableStateOf(false) }
 
-    // Sync local input text only when external state changes outside user typing
-    LaunchedEffect(displayedUnitPrice) {
-        val currentParsed = BengaliFormatter.toLatinDigits(priceText).toDoubleOrNull()
-        if (currentParsed == null || Math.abs(currentParsed - displayedUnitPrice) > 0.001) {
-            priceText = formatEditableDecimal(displayedUnitPrice)
+    // Sync local input text when external state changes (e.g. from Talika or unit dropdown), without clobbering active typing
+    LaunchedEffect(displayedUnitPrice, isPriceFocused) {
+        if (!isPriceFocused) {
+            val currentParsed = BengaliFormatter.toLatinDigits(priceText).toDoubleOrNull()
+            if (currentParsed == null || Math.abs(currentParsed - displayedUnitPrice) > 0.001) {
+                priceText = formatEditableDecimal(displayedUnitPrice)
+            }
         }
     }
 
-    LaunchedEffect(item.buyQty, isDirect) {
-        if (!isDirect) {
+    LaunchedEffect(item.buyQty, isDirect, isQtyFocused) {
+        if (!isDirect && !isQtyFocused) {
             val currentParsed = BengaliFormatter.toLatinDigits(monthlyQtyText).toDoubleOrNull()
             if (currentParsed == null || Math.abs(currentParsed - item.buyQty) > 0.0001) {
                 monthlyQtyText = formatEditableDecimal(item.buyQty)
@@ -239,11 +244,18 @@ private fun UnitPriceItemCard(
                     label = "একক",
                     onItemSelected = { newUnit ->
                         if (newUnit != item.refUnit) {
+                            focusManager.clearFocus()
+                            val currentUnitPrice = BengaliFormatter.toLatinDigits(priceText).toDoubleOrNull()
+                            val currentRate = if (currentUnitPrice != null && currentUnitPrice >= 0) {
+                                PriceCalculator.calculateRateFromRefPrice(currentUnitPrice, 1.0, item.refUnit)
+                            } else {
+                                item.rate
+                            }
                             val currentMonthlyQty = BengaliFormatter.toLatinDigits(monthlyQtyText)
                                 .toDoubleOrNull() ?: item.buyQty
                             val changeResult = PriceCalculator.handleUnitChange(
                                 newUnit = newUnit,
-                                currentRate = item.rate,
+                                currentRate = currentRate,
                                 currentRefQty = 1.0,
                                 currentRefUnit = item.refUnit,
                                 currentBuyQty = currentMonthlyQty,
@@ -254,6 +266,7 @@ private fun UnitPriceItemCard(
                                 1.0,
                                 changeResult.newRefUnit
                             )
+                            priceText = formatEditableDecimal(newOneUnitPrice)
                             onCommitChange(
                                 newOneUnitPrice,
                                 1.0,
@@ -293,6 +306,7 @@ private fun UnitPriceItemCard(
                     }),
                     modifier = Modifier
                         .weight(1f)
+                        .onFocusChanged { isPriceFocused = it.isFocused }
                         .testTag("unit_price_input_${item.id}")
                 )
             }
@@ -326,6 +340,7 @@ private fun UnitPriceItemCard(
                         }),
                         modifier = Modifier
                             .weight(1f)
+                            .onFocusChanged { isQtyFocused = it.isFocused }
                             .testTag("unit_monthly_qty_input_${item.id}")
                     )
 

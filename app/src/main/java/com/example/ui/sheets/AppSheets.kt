@@ -35,9 +35,20 @@ import com.example.ui.components.AppCard
 import com.example.ui.components.AppDropdown
 import com.example.ui.components.AppTextField
 import com.example.ui.theme.BazarTheme
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+private fun formatEditableDecimal(value: Double): String {
+    val rounded = Math.round(value)
+    if (Math.abs(value - rounded) < 0.0001) {
+        return rounded.toString()
+    }
+    val df = DecimalFormat("#.####", DecimalFormatSymbols(Locale.US))
+    return df.format(value)
+}
 
 @Composable
 fun ItemEditSheet(
@@ -49,31 +60,80 @@ fun ItemEditSheet(
     onSave: (ItemEntity) -> Unit,
     onDelete: (ItemEntity) -> Unit
 ) {
-    var name by remember { mutableStateOf(item.name) }
-    var buyQtyStr by remember { mutableStateOf(if (UnitType.isDirect(item.buyUnit)) "1" else item.buyQty.toString().removeSuffix(".0")) }
-    var selectedUnit by remember { mutableStateOf(item.buyUnit) }
+    var name by remember(item.id) { mutableStateOf(item.name) }
+    var buyQtyStr by remember(item.id) {
+        mutableStateOf(if (UnitType.isDirect(item.buyUnit)) "1" else formatEditableDecimal(item.buyQty))
+    }
+    var selectedUnit by remember(item.id) { mutableStateOf(item.buyUnit) }
+    var unitPriceStr by remember(item.id, item.rate, item.buyUnit) {
+        mutableStateOf(
+            formatEditableDecimal(
+                PriceCalculator.calculateRefPrice(item.rate, 1.0, item.buyUnit)
+            )
+        )
+    }
     var actualPriceStr by remember(item.id, purchases) {
         mutableStateOf(
             if (purchases.isNotEmpty()) {
                 ""
             } else {
                 item.actualPrice?.let {
-                    if (Math.abs(it - item.estimated) < 0.01) "" else it.toString().removeSuffix(".0")
+                    if (Math.abs(it - item.estimated) < 0.01) "" else formatEditableDecimal(it)
                 } ?: ""
             }
         )
     }
-    var selectedCategoryId by remember { mutableStateOf(item.categoryId) }
+    var selectedCategoryId by remember(item.id) { mutableStateOf(item.categoryId) }
 
     val compatibleUnits = remember(item.refUnit) {
         UnitType.getCompatibleUnits(item.refUnit)
     }
 
+    val isDirect = UnitType.isDirect(selectedUnit)
     val totalBought = remember(purchases) { purchases.sumOf { it.qty } }
     val totalSpent = remember(purchases) { purchases.sumOf { it.price } }
-    val parsedBuyQty = BengaliFormatter.toLatinDigits(buyQtyStr).toDoubleOrNull() ?: item.buyQty
+    val parsedBuyQty = if (isDirect) {
+        1.0
+    } else {
+        BengaliFormatter.toLatinDigits(buyQtyStr).toDoubleOrNull() ?: item.buyQty
+    }
+    val remainingQty = remember(parsedBuyQty, totalBought, isDirect) {
+        if (isDirect) 1.0 else maxOf(0.0, parsedBuyQty - totalBought)
+    }
+
+    fun computeRateFromActual(actualTotal: Double): Double {
+        return if (purchases.isEmpty()) {
+            if (isDirect || parsedBuyQty > 0) {
+                PriceCalculator.calculateRateFromRefPrice(actualTotal, parsedBuyQty, selectedUnit)
+            } else {
+                item.rate
+            }
+        } else if (isDirect) {
+            maxOf(actualTotal, totalSpent)
+        } else if (remainingQty > 0.0001 && actualTotal > totalSpent) {
+            PriceCalculator.calculateRateFromRefPrice(actualTotal - totalSpent, remainingQty, selectedUnit)
+        } else if (parsedBuyQty > 0) {
+            PriceCalculator.calculateRateFromRefPrice(actualTotal, parsedBuyQty, selectedUnit)
+        } else {
+            item.rate
+        }
+    }
+
+    val parsedActualPreview = BengaliFormatter.toLatinDigits(actualPriceStr).toDoubleOrNull()
+    val parsedUnitPrice = BengaliFormatter.toLatinDigits(unitPriceStr).toDoubleOrNull()
+
+    val activeRate = when {
+        parsedActualPreview != null && actualPriceStr.isNotBlank() && parsedActualPreview >= 0 -> {
+            computeRateFromActual(parsedActualPreview)
+        }
+        parsedUnitPrice != null && unitPriceStr.isNotBlank() && parsedUnitPrice >= 0 -> {
+            PriceCalculator.calculateRateFromRefPrice(parsedUnitPrice, 1.0, selectedUnit)
+        }
+        else -> item.rate
+    }
+
     val currentEstimated = PriceCalculator.calculateEffectiveMonthlyCost(
-        currentRate = item.rate,
+        currentRate = activeRate,
         buyQty = parsedBuyQty,
         buyUnit = selectedUnit,
         purchases = purchases.map { it.qty to it.price }
@@ -84,23 +144,21 @@ fun ItemEditSheet(
     val categoryNames = categories.map { "${it.emoji} ${it.name}" }
     val currentCategoryDisplay = selectedCategory?.let { "${it.emoji} ${it.name}" } ?: ""
 
-    val isDirect = UnitType.isDirect(selectedUnit)
-    val remainingQty = remember(parsedBuyQty, totalBought, isDirect) {
-        if (isDirect) 1.0 else maxOf(0.0, parsedBuyQty - totalBought)
-    }
-
-    val parsedActualPreview = BengaliFormatter.toLatinDigits(actualPriceStr).toDoubleOrNull()
-
     AppBottomSheet(
         title = "আইটেম",
         onDismissRequest = onDismiss,
         onSave = {
             if (name.isNotBlank()) {
-                val actual = BengaliFormatter.toLatinDigits(actualPriceStr).toDoubleOrNull()
+                val actual = if (actualPriceStr.isNotBlank()) {
+                    BengaliFormatter.toLatinDigits(actualPriceStr).toDoubleOrNull()
+                } else {
+                    null
+                }
                 val updated = item.copy(
                     name = name.trim(),
-                    buyQty = if (UnitType.isDirect(selectedUnit)) 1.0 else parsedBuyQty,
+                    buyQty = if (isDirect) 1.0 else parsedBuyQty,
                     buyUnit = selectedUnit,
+                    rate = activeRate,
                     estimated = currentEstimated,
                     actualPrice = actual,
                     categoryId = selectedCategoryId
@@ -142,7 +200,7 @@ fun ItemEditSheet(
                 }
 
                 if (purchases.isNotEmpty()) {
-                    val totalCost = if (isDirect) maxOf(item.rate, totalSpent) else currentEstimated
+                    val totalCost = if (isDirect) maxOf(activeRate, totalSpent) else currentEstimated
                     Text(
                         text = if (isDirect) {
                             "${BengaliFormatter.formatTaka(totalCost)}-র মধ্যে ${BengaliFormatter.formatTaka(totalSpent)} খরচ (${BengaliFormatter.toBengaliDigits(purchases.size)}টি এন্ট্রি)"
@@ -174,10 +232,29 @@ fun ItemEditSheet(
         Spacer(modifier = Modifier.height(14.dp))
 
         // 2. কতটুকু কিনবেন (পরিমাণ) - ignored if DIRECT
-        if (!UnitType.isDirect(selectedUnit)) {
+        if (!isDirect) {
             AppTextField(
                 value = buyQtyStr,
-                onValueChange = { buyQtyStr = it },
+                onValueChange = { input ->
+                    buyQtyStr = input
+                    if (actualPriceStr.isNotBlank()) {
+                        val parsedActual = BengaliFormatter.toLatinDigits(actualPriceStr).toDoubleOrNull()
+                        val newQty = BengaliFormatter.toLatinDigits(input).toDoubleOrNull()
+                        if (parsedActual != null && parsedActual >= 0 && newQty != null && newQty > 0) {
+                            val rem = maxOf(0.0, newQty - totalBought)
+                            val newRate = if (purchases.isEmpty()) {
+                                PriceCalculator.calculateRateFromRefPrice(parsedActual, newQty, selectedUnit)
+                            } else if (rem > 0.0001 && parsedActual > totalSpent) {
+                                PriceCalculator.calculateRateFromRefPrice(parsedActual - totalSpent, rem, selectedUnit)
+                            } else {
+                                PriceCalculator.calculateRateFromRefPrice(parsedActual, newQty, selectedUnit)
+                            }
+                            unitPriceStr = formatEditableDecimal(
+                                PriceCalculator.calculateRefPrice(newRate, 1.0, selectedUnit)
+                            )
+                        }
+                    }
+                },
                 label = "কতটুকু কিনবেন (পরিমাণ)",
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
             )
@@ -189,56 +266,82 @@ fun ItemEditSheet(
         AppDropdown(
             items = compatibleUnits,
             selectedItem = selectedUnit,
-            onItemSelected = { selectedUnit = it },
+            onItemSelected = { newUnit ->
+                if (newUnit != selectedUnit) {
+                    val prevRate = activeRate
+                    selectedUnit = newUnit
+                    if (actualPriceStr.isBlank()) {
+                        val convertedUnitPrice = PriceCalculator.calculateRefPrice(prevRate, 1.0, newUnit)
+                        unitPriceStr = formatEditableDecimal(convertedUnitPrice)
+                    }
+                }
+            },
             label = "একক"
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 4. হিসাবকৃত দাম (৳) — ইউনিট ট্যাব থেকে অটো, এডিট যাবে না
+        // 4. ১ এককের দাম (৳) — সরাসরি টাকা হলে মাসের মোট দাম
         AppTextField(
-            value = formattedEstimated,
-            onValueChange = {},
-            label = "হিসাবকৃত দাম (৳) — ইউনিট ট্যাব ও কেনাকাটা থেকে অটো",
-            enabled = false
+            value = unitPriceStr,
+            onValueChange = { input ->
+                unitPriceStr = input
+                if (actualPriceStr.isNotEmpty()) {
+                    actualPriceStr = ""
+                }
+            },
+            label = if (isDirect) "মাসের মোট দাম (৳) — ইউনিট ট্যাবও আপডেট হবে" else "১ $selectedUnit-এর দাম (৳) — ইউনিট ট্যাবও আপডেট হবে",
+            placeholder = "যেমন: ৫০",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.testTag("item_edit_unit_price_input")
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
-        // 5. আসল দাম (৳) — দাম বদলালে এখানে লিখুন (ইউনিট দামও আপডেট হবে)
-        AppTextField(
-            value = actualPriceStr,
-            onValueChange = { actualPriceStr = it },
-            label = "আসল দাম (৳) — দাম বদলালে এখানে লিখুন (ইউনিট দাম আপডেট হবে)",
-            placeholder = "যেমন: ১২০",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
-        )
-
-        if (parsedActualPreview != null && parsedActualPreview > 0) {
-            val previewRate = if (purchases.isEmpty()) {
-                PriceCalculator.calculateRateFromRefPrice(parsedActualPreview, parsedBuyQty, selectedUnit)
-            } else if (!isDirect && remainingQty > 0.0001 && parsedActualPreview > totalSpent) {
-                PriceCalculator.calculateRateFromRefPrice(parsedActualPreview - totalSpent, remainingQty, selectedUnit)
-            } else if (isDirect) {
-                maxOf(parsedActualPreview, totalSpent)
-            } else {
-                PriceCalculator.calculateRateFromRefPrice(parsedActualPreview, parsedBuyQty, selectedUnit)
-            }
-            val baseUnit = UnitType.baseUnitOf(selectedUnit)
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = if (isDirect) {
-                    "নতুন ইউনিট দাম: ${BengaliFormatter.formatTaka(previewRate)} (ইউনিট ট্যাবে আপডেট হবে)"
-                } else {
-                    "নতুন ইউনিট দাম: ${BengaliFormatter.formatTaka(previewRate)}/$baseUnit (ইউনিট ট্যাবে আপডেট হবে)"
-                },
-                color = BazarTheme.colors.pr,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
+        // 5. হিসাবকৃত দাম (৳) — ইউনিট দাম ও কেনাকাটা থেকে অটো
+        if (!isDirect || purchases.isNotEmpty()) {
+            AppTextField(
+                value = formattedEstimated,
+                onValueChange = {},
+                label = "হিসাবকৃত মোট দাম (৳)",
+                enabled = false
             )
+
+            Spacer(modifier = Modifier.height(14.dp))
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        // 6. আসল দাম (৳) — চাইলে সরাসরি মোট দাম লিখুন (ইউনিট দাম অটো আপডেট হবে)
+        if (!isDirect) {
+            AppTextField(
+                value = actualPriceStr,
+                onValueChange = { input ->
+                    actualPriceStr = input
+                    val parsed = BengaliFormatter.toLatinDigits(input).toDoubleOrNull()
+                    if (parsed != null && parsed >= 0) {
+                        val impliedRate = computeRateFromActual(parsed)
+                        val oneUnitPrice = PriceCalculator.calculateRefPrice(impliedRate, 1.0, selectedUnit)
+                        unitPriceStr = formatEditableDecimal(oneUnitPrice)
+                    }
+                },
+                label = "সরাসরি মোট দাম (৳) — চাইলে মোট লিখে ইউনিট দাম ঠিক করুন",
+                placeholder = "যেমন: ১২০",
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                modifier = Modifier.testTag("item_edit_actual_price_input")
+            )
+
+            if (parsedActualPreview != null && parsedActualPreview > 0) {
+                val baseUnit = UnitType.baseUnitOf(selectedUnit)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "নতুন ইউনিট দাম: ${BengaliFormatter.formatTaka(activeRate)}/$baseUnit (ইউনিট ট্যাবে আপডেট হবে)",
+                    color = BazarTheme.colors.pr,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+        }
 
         // 6. সেকশন
         AppDropdown(

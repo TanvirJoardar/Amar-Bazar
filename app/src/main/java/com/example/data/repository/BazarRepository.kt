@@ -362,8 +362,8 @@ class BazarRepository(private val db: AppDatabase) {
         newBuyQty: Double = item.buyQty
     ) {
         db.withTransaction {
-            val purchases = purchaseDao.getPurchasesForItemSync(item.id)
-            val oldEst = item.estimated
+            val latestItem = itemDao.getItemById(item.id) ?: item
+            val purchases = purchaseDao.getPurchasesForItemSync(latestItem.id)
             val newRate = PriceCalculator.calculateRateFromRefPrice(newPrice, newRefQty, newRefUnit)
             val newEst = PriceCalculator.calculateEffectiveMonthlyCost(
                 currentRate = newRate,
@@ -374,17 +374,11 @@ class BazarRepository(private val db: AppDatabase) {
 
             val updatedActualPrice = if (purchases.isNotEmpty()) {
                 purchases.sumOf { it.price }
-            } else if (item.done) {
-                if (item.actualPrice == null || Math.abs(item.actualPrice - oldEst) < 0.01) {
-                    null
-                } else {
-                    item.actualPrice
-                }
             } else {
-                item.actualPrice
+                null
             }
 
-            val updated = item.copy(
+            val updated = latestItem.copy(
                 rate = newRate,
                 refQty = newRefQty,
                 refUnit = newRefUnit,
