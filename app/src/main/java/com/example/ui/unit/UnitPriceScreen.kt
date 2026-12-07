@@ -1,7 +1,9 @@
 package com.example.ui.unit
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,17 +12,25 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.CategoryEntity
 import com.example.data.model.ItemEntity
 import com.example.data.model.ItemPurchaseEntity
 import com.example.domain.BengaliFormatter
@@ -51,6 +62,7 @@ import java.util.Locale
 
 @Composable
 fun UnitPriceScreen(
+    categories: List<CategoryEntity>,
     items: List<ItemEntity>,
     purchases: List<ItemPurchaseEntity> = emptyList(),
     onUpdateItemPrice: (
@@ -64,12 +76,28 @@ fun UnitPriceScreen(
 ) {
     var selectedFilterUnit by remember { mutableStateOf("সব আইটেম") }
     val filterOptions = remember { listOf("সব আইটেম") + UnitType.ALL_UNITS }
+    val expandedMap = remember { mutableStateMapOf<Long, Boolean>() }
 
     val filteredItems = remember(items, selectedFilterUnit) {
         if (selectedFilterUnit == "সব আইটেম") {
             items
         } else {
             items.filter { it.refUnit == selectedFilterUnit }
+        }
+    }
+
+    val categorizedSections = remember(categories, filteredItems) {
+        val grouped = filteredItems.groupBy { it.categoryId }
+        val knownSections = categories.mapNotNull { category ->
+            val catItems = grouped[category.id].orEmpty()
+            if (catItems.isEmpty()) null else category to catItems
+        }
+        val knownIds = categories.map { it.id }.toSet()
+        val orphanItems = filteredItems.filter { it.categoryId !in knownIds }
+        if (orphanItems.isNotEmpty()) {
+            knownSections + (CategoryEntity(id = -1L, name = "অন্যান্য", emoji = "📦", sortOrder = Int.MAX_VALUE) to orphanItems)
+        } else {
+            knownSections
         }
     }
 
@@ -107,18 +135,96 @@ fun UnitPriceScreen(
             }
         }
 
-        // Items list
-        items(filteredItems, key = { it.id }) { item ->
-            val itemPurchases = remember(purchases, item.id) {
-                purchases.filter { it.itemId == item.id }
-            }
-            UnitPriceItemCard(
-                item = item,
-                purchases = itemPurchases,
-                onCommitChange = { price, refQty, refUnit, buyUnit, buyQty ->
-                    onUpdateItemPrice(item, price, refQty, refUnit, buyUnit, buyQty)
+        // Category-wise sections
+        if (categorizedSections.isEmpty()) {
+            item {
+                AppCard(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "এই ফিল্টারে কোনো আইটেম নেই",
+                        color = BazarTheme.colors.mu,
+                        fontSize = 14.sp
+                    )
                 }
-            )
+            }
+        } else {
+            items(categorizedSections, key = { it.first.id }) { (category, categoryItems) ->
+                val isExpanded = expandedMap[category.id] ?: true
+
+                AppCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("unit_category_card_${category.id}"),
+                    padding = 0.dp
+                ) {
+                    Column {
+                        // Category Header
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { expandedMap[category.id] = !isExpanded }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .testTag("unit_category_header_${category.id}"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "${category.emoji} ${category.name}",
+                                color = BazarTheme.colors.tx,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "${BengaliFormatter.toBengaliDigits(categoryItems.size)}টি",
+                                    color = BazarTheme.colors.mu,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Icon(
+                                    imageVector = if (isExpanded) {
+                                        Icons.Default.KeyboardArrowDown
+                                    } else {
+                                        Icons.AutoMirrored.Filled.KeyboardArrowRight
+                                    },
+                                    contentDescription = if (isExpanded) "বন্ধ করুন" else "খুলুন",
+                                    tint = BazarTheme.colors.mu,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = isExpanded) {
+                            Column {
+                                HorizontalDivider(color = BazarTheme.colors.bd, thickness = 1.dp)
+                                categoryItems.forEachIndexed { index, item ->
+                                    val itemPurchases = remember(purchases, item.id) {
+                                        purchases.filter { it.itemId == item.id }
+                                    }
+                                    UnitPriceItemRow(
+                                        item = item,
+                                        purchases = itemPurchases,
+                                        onCommitChange = { price, refQty, refUnit, buyUnit, buyQty ->
+                                            onUpdateItemPrice(item, price, refQty, refUnit, buyUnit, buyQty)
+                                        }
+                                    )
+                                    if (index < categoryItems.size - 1) {
+                                        HorizontalDivider(
+                                            color = BazarTheme.colors.bd.copy(alpha = 0.5f),
+                                            thickness = 1.dp,
+                                            modifier = Modifier.padding(horizontal = 14.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         item {
@@ -137,7 +243,7 @@ private fun formatEditableDecimal(value: Double): String {
 }
 
 @Composable
-private fun UnitPriceItemCard(
+private fun UnitPriceItemRow(
     item: ItemEntity,
     purchases: List<ItemPurchaseEntity> = emptyList(),
     onCommitChange: (
@@ -194,13 +300,14 @@ private fun UnitPriceItemCard(
         onCommitChange(parsedPrice, 1.0, item.refUnit, item.buyUnit, parsedMonthlyQty)
     }
 
-    AppCard(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .alpha(if (item.disabled) 0.45f else 1f)
-            .testTag("unit_card_${item.id}")
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .testTag("unit_card_${item.id}"),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // Card header: name left; right: ৳rate / baseUnit
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -391,6 +498,5 @@ private fun UnitPriceItemCard(
                     fontSize = 11.sp
                 )
             }
-        }
     }
 }

@@ -189,6 +189,7 @@ fun AmarBazarApp(viewModel: BazarViewModel) {
 
                 BottomTab.UNIT -> {
                     UnitPriceScreen(
+                        categories = categories,
                         items = items,
                         purchases = purchases,
                         onUpdateItemPrice = { item, newPrice, newRefQty, newRefUnit, newBuyUnit, newBuyQty ->
