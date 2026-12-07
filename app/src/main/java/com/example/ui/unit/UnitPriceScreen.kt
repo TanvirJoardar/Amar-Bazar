@@ -1,0 +1,381 @@
+package com.example.ui.unit
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.data.model.ItemEntity
+import com.example.data.model.ItemPurchaseEntity
+import com.example.domain.BengaliFormatter
+import com.example.domain.PriceCalculator
+import com.example.domain.UnitType
+import com.example.ui.components.AppCard
+import com.example.ui.components.AppDropdown
+import com.example.ui.components.AppTextField
+import com.example.ui.theme.BazarTheme
+import java.text.DecimalFormat
+import java.text.DecimalFormatSymbols
+import java.util.Locale
+
+@Composable
+fun UnitPriceScreen(
+    items: List<ItemEntity>,
+    purchases: List<ItemPurchaseEntity> = emptyList(),
+    onUpdateItemPrice: (
+        item: ItemEntity,
+        newPrice: Double,
+        newRefQty: Double,
+        newRefUnit: String,
+        newBuyUnit: String,
+        newBuyQty: Double
+    ) -> Unit
+) {
+    var selectedFilterUnit by remember { mutableStateOf("সব আইটেম") }
+    val filterOptions = remember { listOf("সব আইটেম") + UnitType.ALL_UNITS }
+
+    val filteredItems = remember(items, selectedFilterUnit) {
+        if (selectedFilterUnit == "সব আইটেম") {
+            items
+        } else {
+            items.filter { it.refUnit == selectedFilterUnit }
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .widthIn(max = 520.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Top Filter Card
+        item {
+            AppCard(modifier = Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "ইউনিটের ধরন (ফিল্টার)",
+                        color = BazarTheme.colors.mu,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    AppDropdown(
+                        items = filterOptions,
+                        selectedItem = selectedFilterUnit,
+                        onItemSelected = { selectedFilterUnit = it }
+                    )
+
+                    val countBengali = BengaliFormatter.toBengaliDigits(filteredItems.size)
+                    Text(
+                        text = "${countBengali}টি আইটেম — প্রতি ১ এককের দাম ও মাসের প্রয়োজন দিন",
+                        color = BazarTheme.colors.mu,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+
+        // Items list
+        items(filteredItems, key = { it.id }) { item ->
+            val itemPurchases = remember(purchases, item.id) {
+                purchases.filter { it.itemId == item.id }
+            }
+            UnitPriceItemCard(
+                item = item,
+                purchases = itemPurchases,
+                onCommitChange = { price, refQty, refUnit, buyUnit, buyQty ->
+                    onUpdateItemPrice(item, price, refQty, refUnit, buyUnit, buyQty)
+                }
+            )
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(24.dp))
+        }
+    }
+}
+
+private fun formatEditableDecimal(value: Double): String {
+    val rounded = Math.round(value)
+    if (Math.abs(value - rounded) < 0.0001) {
+        return rounded.toString()
+    }
+    val df = DecimalFormat("#.####", DecimalFormatSymbols(Locale.US))
+    return df.format(value)
+}
+
+@Composable
+private fun UnitPriceItemCard(
+    item: ItemEntity,
+    purchases: List<ItemPurchaseEntity> = emptyList(),
+    onCommitChange: (
+        newPrice: Double,
+        newRefQty: Double,
+        newRefUnit: String,
+        newBuyUnit: String,
+        newBuyQty: Double
+    ) -> Unit
+) {
+    val isDirect = UnitType.isDirect(item.refUnit)
+    // Always compute the price for 1 unit of item.refUnit
+    val displayedUnitPrice = remember(item.rate, item.refUnit) {
+        PriceCalculator.calculateRefPrice(item.rate, 1.0, item.refUnit)
+    }
+
+    var priceText by remember(item.id) {
+        mutableStateOf(formatEditableDecimal(displayedUnitPrice))
+    }
+    var monthlyQtyText by remember(item.id) {
+        mutableStateOf(if (isDirect) "1" else formatEditableDecimal(item.buyQty))
+    }
+
+    // Sync local input text only when external state changes outside user typing
+    LaunchedEffect(displayedUnitPrice) {
+        val currentParsed = BengaliFormatter.toLatinDigits(priceText).toDoubleOrNull()
+        if (currentParsed == null || Math.abs(currentParsed - displayedUnitPrice) > 0.001) {
+            priceText = formatEditableDecimal(displayedUnitPrice)
+        }
+    }
+
+    LaunchedEffect(item.buyQty, isDirect) {
+        if (!isDirect) {
+            val currentParsed = BengaliFormatter.toLatinDigits(monthlyQtyText).toDoubleOrNull()
+            if (currentParsed == null || Math.abs(currentParsed - item.buyQty) > 0.0001) {
+                monthlyQtyText = formatEditableDecimal(item.buyQty)
+            }
+        }
+    }
+
+    val focusManager = LocalFocusManager.current
+
+    val commitValues = {
+        val parsedPrice = BengaliFormatter.toLatinDigits(priceText).toDoubleOrNull() ?: displayedUnitPrice
+        val parsedMonthlyQty = if (isDirect) {
+            1.0
+        } else {
+            BengaliFormatter.toLatinDigits(monthlyQtyText).toDoubleOrNull() ?: item.buyQty
+        }
+        onCommitChange(parsedPrice, 1.0, item.refUnit, item.buyUnit, parsedMonthlyQty)
+    }
+
+    AppCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (item.disabled) 0.45f else 1f)
+            .testTag("unit_card_${item.id}")
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Card header: name left; right: ৳rate / baseUnit
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = item.name,
+                    color = BazarTheme.colors.tx,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+
+                val rateHeader = remember(item.rate, item.refUnit, isDirect) {
+                    if (isDirect) {
+                        BengaliFormatter.formatTaka(item.rate)
+                    } else {
+                        val baseUnit = UnitType.baseUnitOf(item.refUnit)
+                        "${BengaliFormatter.formatTaka(item.rate)} /$baseUnit"
+                    }
+                }
+
+                Text(
+                    text = rateHeader,
+                    color = BazarTheme.colors.pr,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // Row 1: Unit Dropdown + Price for 1 Unit
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.Top
+            ) {
+                AppDropdown(
+                    items = UnitType.ALL_UNITS,
+                    selectedItem = item.refUnit,
+                    label = "একক",
+                    onItemSelected = { newUnit ->
+                        if (newUnit != item.refUnit) {
+                            val currentMonthlyQty = BengaliFormatter.toLatinDigits(monthlyQtyText)
+                                .toDoubleOrNull() ?: item.buyQty
+                            val changeResult = PriceCalculator.handleUnitChange(
+                                newUnit = newUnit,
+                                currentRate = item.rate,
+                                currentRefQty = 1.0,
+                                currentRefUnit = item.refUnit,
+                                currentBuyQty = currentMonthlyQty,
+                                currentBuyUnit = item.buyUnit
+                            )
+                            val newOneUnitPrice = PriceCalculator.calculateRefPrice(
+                                changeResult.newRate,
+                                1.0,
+                                changeResult.newRefUnit
+                            )
+                            onCommitChange(
+                                newOneUnitPrice,
+                                1.0,
+                                changeResult.newRefUnit,
+                                changeResult.newBuyUnit,
+                                changeResult.newBuyQty
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("unit_dropdown_${item.id}")
+                )
+
+                AppTextField(
+                    value = priceText,
+                    label = if (isDirect) "মাসের মোট টাকা (৳)" else "১ ${item.refUnit}-এর দাম (৳)",
+                    onValueChange = { input ->
+                        priceText = input
+                        val parsed = BengaliFormatter.toLatinDigits(input).toDoubleOrNull()
+                        if (parsed != null && parsed >= 0) {
+                            val currentMonthlyQty = if (isDirect) {
+                                1.0
+                            } else {
+                                BengaliFormatter.toLatinDigits(monthlyQtyText).toDoubleOrNull() ?: item.buyQty
+                            }
+                            onCommitChange(parsed, 1.0, item.refUnit, item.buyUnit, currentMonthlyQty)
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = if (isDirect) ImeAction.Done else ImeAction.Next
+                    ),
+                    keyboardActions = KeyboardActions(onDone = {
+                        commitValues()
+                        focusManager.clearFocus()
+                    }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("unit_price_input_${item.id}")
+                )
+            }
+
+            // Row 2: Monthly needed quantity + Live monthly estimated cost (hidden for DIRECT)
+            if (!isDirect) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    AppTextField(
+                        value = monthlyQtyText,
+                        label = "মাসের প্রয়োজন (${item.buyUnit})",
+                        onValueChange = { input ->
+                            monthlyQtyText = input
+                            val parsedQty = BengaliFormatter.toLatinDigits(input).toDoubleOrNull()
+                            if (parsedQty != null && parsedQty >= 0) {
+                                val currentPrice = BengaliFormatter.toLatinDigits(priceText).toDoubleOrNull()
+                                    ?: displayedUnitPrice
+                                onCommitChange(currentPrice, 1.0, item.refUnit, item.buyUnit, parsedQty)
+                            }
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Decimal,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = {
+                            commitValues()
+                            focusManager.clearFocus()
+                        }),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("unit_monthly_qty_input_${item.id}")
+                    )
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "মাসের মোট হিসাব",
+                            color = BazarTheme.colors.mu,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(bottom = 6.dp)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(BazarTheme.colors.pr2.copy(alpha = 0.6f))
+                                .border(1.dp, BazarTheme.colors.bd, RoundedCornerShape(12.dp))
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Text(
+                                text = BengaliFormatter.formatTaka(item.estimated),
+                                color = BazarTheme.colors.pr,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (purchases.isNotEmpty()) {
+                val totalBoughtQty = remember(purchases) { purchases.sumOf { it.qty } }
+                val totalSpent = remember(purchases) { purchases.sumOf { it.price } }
+                val remQty = if (isDirect) 0.0 else maxOf(0.0, item.buyQty - totalBoughtQty)
+                val infoText = if (isDirect) {
+                    "ইতিমধ্যে কেনা হয়েছে: ${BengaliFormatter.formatTaka(totalSpent)}"
+                } else if (remQty <= 0.0001) {
+                    "সম্পূর্ণ কেনা হয়েছে: ${BengaliFormatter.formatQuantity(totalBoughtQty)} ${item.buyUnit} (মোট ${BengaliFormatter.formatTaka(totalSpent)})"
+                } else {
+                    val baseUnit = UnitType.baseUnitOf(item.buyUnit)
+                    "আগের কেনা: ${BengaliFormatter.formatQuantity(totalBoughtQty)} ${item.buyUnit} (${BengaliFormatter.formatTaka(totalSpent)}) · বাকি ${BengaliFormatter.formatQuantity(remQty)} ${item.buyUnit} @ ${BengaliFormatter.formatTaka(item.rate)}/$baseUnit"
+                }
+                Text(
+                    text = infoText,
+                    color = BazarTheme.colors.mu,
+                    fontSize = 11.sp
+                )
+            }
+        }
+    }
+}

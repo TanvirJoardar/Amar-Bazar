@@ -1,0 +1,6 @@
+{
+  "name": "আমার বাজার",
+  "description": "মাসিক বাজার পরিকল্পনা ও খরচ ট্র্যাকার",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
