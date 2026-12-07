@@ -30,7 +30,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -76,7 +75,7 @@ fun UnitPriceScreen(
 ) {
     var selectedFilterUnit by remember { mutableStateOf("সব আইটেম") }
     val filterOptions = remember { listOf("সব আইটেম") + UnitType.ALL_UNITS }
-    val expandedMap = remember { mutableStateMapOf<Long, Boolean>() }
+    var expandedCategoryId by remember { mutableStateOf<Long?>(null) }
 
     val filteredItems = remember(items, selectedFilterUnit) {
         if (selectedFilterUnit == "সব আইটেম") {
@@ -148,7 +147,7 @@ fun UnitPriceScreen(
             }
         } else {
             items(categorizedSections, key = { it.first.id }) { (category, categoryItems) ->
-                val isExpanded = expandedMap[category.id] ?: true
+                val isExpanded = expandedCategoryId == category.id
 
                 AppCard(
                     modifier = Modifier
@@ -162,7 +161,9 @@ fun UnitPriceScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .clickable { expandedMap[category.id] = !isExpanded }
+                                .clickable {
+                                    expandedCategoryId = if (isExpanded) null else category.id
+                                }
                                 .padding(horizontal = 14.dp, vertical = 12.dp)
                                 .testTag("unit_category_header_${category.id}"),
                             horizontalArrangement = Arrangement.SpaceBetween,
