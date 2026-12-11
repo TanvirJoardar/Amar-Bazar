@@ -1,0 +1,1242 @@
+# Project: Smart Meal Planner & Grocery Management Module
+
+## 1. Project Overview
+
+I have an existing Android application that is primarily designed for grocery (Bazar) management.
+
+I want to introduce a new feature called **Meal Planner & Grocery Planner** into the existing application.
+
+The new feature must be integrated into the existing app without breaking or modifying unrelated functionalities.
+
+The application will have two primary sections accessible through a Hamburger Navigation Drawer:
+
+1. **Bazar (বাজার)**
+2. **Meal (মিল)**
+
+The Meal section will allow users to manage food items, generate monthly meal plans using Google AI, and automatically generate grocery shopping lists based on the selected meal plan.
+
+The entire AI-powered meal planning functionality must use Google AI Studio's Gemini API.
+
+I will provide my Google AI Studio API key and select the Gemini model I want to use.
+
+Before generating any meal plan, the application must allow me to test the API connection. Meal plan generation should only be enabled when the API connection is successfully verified.
+
+---
+
+# 2. IMPORTANT DEVELOPMENT INSTRUCTIONS
+
+Before implementing anything:
+
+1. Analyze the complete existing Android project structure.
+2. Identify the current programming language, architecture, UI framework, navigation system, database solution, dependency management, and design system.
+3. Understand the existing Bazar module and its database structure.
+4. Identify reusable components, existing screens, themes, and UI patterns.
+5. Follow the existing architecture and coding conventions.
+6. Do not unnecessarily replace existing libraries, frameworks, or architecture.
+7. Do not rewrite the existing application.
+8. Do not remove or modify existing Bazar functionality unless absolutely necessary.
+9. Implement the new functionality as an independent, modular feature.
+10. Ensure compatibility with the existing Android application and its minimum supported Android version.
+
+If an implementation decision depends on missing project information, inspect the codebase first rather than making assumptions.
+
+Do not create mock functionality or placeholder buttons. All implemented features must work.
+
+---
+
+# 3. Hamburger Navigation Structure
+
+Add a Hamburger Navigation Drawer to the existing application.
+
+The navigation drawer must contain:
+
+### 1. Bazar (বাজার)
+Keep the existing grocery management functionality.
+
+### 2. Meal (মিল)
+Create a new section containing the following subsections:
+
+- Meal Dashboard
+- Food Items Management
+- Monthly Meal Plans
+- Grocery Lists
+- AI Configuration
+
+The navigation must be consistent with the existing application's UI design.
+
+The new Meal module should not interfere with the existing Bazar module.
+
+---
+
+# 4. Local Database & Food Items Management
+
+All food items must be stored in the application's local database.
+
+The database must support:
+
+- Adding new food items.
+- Editing existing food items.
+- Deleting food items.
+- Viewing items category-wise.
+- Searching food items.
+- Enabling or disabling food items.
+- Managing food categories.
+- Persisting all changes locally.
+
+Food items must be dynamically retrieved from the database whenever an AI meal plan is generated.
+
+Never hardcode the food items inside the meal planning generation logic.
+
+## 4.1 Food Item Categories
+
+Initially, populate the database with the following categories and items.
+
+### A. Breakfast Items (সকালের খাবার)
+
+**Short Time Foods (৫)**
+
+1. ডিম ভাজি
+2. দুধ দিয়ে রুটি
+3. হোটেল থেকে ডাল ভাজি
+4. ধাপড়া
+5. সেমাই/সুজি
+
+**Normal Foods (৯)**
+
+1. কলা ঘণ্টো
+2. আলু ঘণ্টো
+3. আলু ভাজি
+4. ধুন্দল ভাজি
+5. ঢেঁড়স ভাজি
+6. বরবটি আলু ভাজি
+7. শিম আলু ভাজি
+8. ডাল দিয়ে পালং শাক
+9. পেঁপে ভাজি
+
+**Lazy Foods (৪)**
+
+1. বুটের ডাল রান্না করে রাখা
+2. রাতের তরকারি রেখে দেওয়া
+3. ডিম দিয়ে ভাত ভাজি
+4. চাওমিন বানিয়ে রাখা
+
+**Special Foods (১)**
+
+1. আলু পরোটা
+
+### B. Lunch Items (দুপুরের খাবার)
+
+**Short Time Foods (৫)**
+
+1. আলু ভর্তা
+2. বেগুন ভর্তা
+3. ডাল ভর্তা
+4. পেঁপে ভর্তা
+5. ডাল রান্না
+
+**Vegetable/Fry Items (৮)**
+
+1. বরবটি
+2. শিম
+3. লালশাক / সবুজ শাক / পালং শাক
+4. ভেন্ডি
+5. পাতাকপি
+6. চামড়া ভাজি
+7. পটল ভাজি
+8. মিষ্টি কুমড়া ভাজি
+
+**Curry Items (১৮)**
+
+1. ফুলকপি
+2. লাউ
+3. বেগুন
+4. মিচুড়ি
+5. পটল
+6. মিষ্টি কুমড়া
+7. কাঁচা/পাকা টমেটো
+8. কচুর লতি
+9. কচুর মুখি
+10. ওল
+11. পুঁইশাক / মিষ্টি কুমড়ার শাক
+12. কাঁচা কলা
+13. ডিম ডাল/আলু
+14. পালং শাক
+15. মেটে আলু
+16. টমেটো
+17. শিম
+18. মুলা/বেগুন
+
+**Protein / Non-Vegetarian Items (২১)**
+
+Meat and other items:
+
+1. গরুর মাংস
+2. গরুর কলিজা/ফেফসা
+3. গরুর মগজ
+4. খাসির পা
+5. ভুঁড়ি
+6. মুরগি
+7. ডিম
+8. হাঁস
+
+Fish items:
+
+9. মুড়ো ঘণ্টো
+10. রুই
+11. তেলাপিয়া
+12. চ্যাং/টাকি
+13. চিংড়ি
+14. পাবদা
+15. পুটি
+16. বাটা
+17. বেলে
+18. টেংরা
+19. পাকান
+20. জিয়েল
+21. ইলিশ
+
+**Extra Items (৫)**
+
+1. শসা
+2. গাজর
+3. আলু
+4. ধনিয়া পাতা
+5. লেবু
+
+## 4.2 Flexible Category Management
+
+The category structure must be dynamic.
+
+I should be able to:
+
+- Create new categories.
+- Rename categories.
+- Delete categories.
+- Add items to any category.
+- Move items between categories.
+- Edit item names.
+- Delete items.
+- Enable or disable individual items.
+
+Do not restrict the database to the initial categories.
+
+Use proper relationships between categories and food items.
+
+---
+
+# 5. Monthly Meal Plan Generation
+
+This is the core functionality of the application.
+
+The AI must generate a complete monthly meal plan based on:
+
+1. Food items stored in the local database.
+2. Food item categories.
+3. User-defined meal planning rules.
+4. Selected month and year.
+5. The number of days in the selected month.
+
+The AI must generate meals for every calendar day of the selected month.
+
+For each day, there must be three meal sections:
+
+- Breakfast (সকালের খাবার)
+- Lunch (দুপুরের খাবার)
+- Dinner (রাতের খাবার)
+
+## 5.1 Meal Plan Structure
+
+### Breakfast
+
+- Roti must be included.
+- Select exactly one food item from the Breakfast category.
+- Do not add multiple breakfast food items.
+- Select items based on their category and variety.
+- Short Time, Normal, Lazy, and Special foods should be distributed sensibly.
+
+### Lunch
+
+Lunch must contain:
+
+- Rice.
+- Exactly one vegetable/fry item.
+- Exactly one curry or protein item.
+
+Additional items:
+
+- Dal can be included occasionally.
+- Salad can be included occasionally.
+- Extra items such as cucumber, carrot, coriander leaves, potato, and lemon can be used where appropriate.
+
+Important:
+
+If the lunch contains a normal fish curry, fish must be included.
+
+However, if the curry is made using meat or other animal-based items such as:
+
+- Beef
+- Beef liver/lungs
+- Beef brain
+- Mutton leg
+- Tripe
+- Chicken
+- Duck
+
+Then an additional fish curry is not required.
+
+### Dinner
+
+Dinner must contain:
+
+- Rice.
+- One suitable vegetable/fry item or curry.
+
+Dinner should complement the breakfast and lunch selections.
+
+Dinner must follow all consecutive-day restrictions.
+
+---
+
+# 6. Special Meal Planning Rules
+
+These rules are mandatory.
+
+The AI must strictly follow them when generating monthly meal plans.
+
+## Rule 1: Consecutive Fish Restriction
+
+Fish must not appear on two consecutive days.
+
+For example:
+
+If Monday contains Rui fish, Tuesday must not contain any fish.
+
+## Rule 2: Consecutive Meat Restriction
+
+Meat must not appear on two consecutive days.
+
+This applies to beef, chicken, duck, mutton, and other meat-based dishes.
+
+## Rule 3: Consecutive Egg Restriction
+
+Egg-based meals must not appear on two consecutive days.
+
+This restriction applies across all meals, including breakfast and lunch.
+
+## Rule 4: Consecutive Bhorta Restriction
+
+Bhorta-based lunch meals must not appear on two consecutive days.
+
+## Rule 5: Special Bhorta Day
+
+When a day is selected as a Bhorta Day:
+
+Lunch must contain:
+
+- At least two different Bhorta items.
+- Dal.
+
+Example:
+
+- Rice
+- আলু ভর্তা
+- ডাল ভর্তা
+- ডাল
+
+Important restrictions:
+
+- Do not include any fish curry on a Bhorta Day.
+- Do not include any meat curry on a Bhorta Day.
+- Do not add a separate vegetable curry to that day's lunch.
+- Dinner must contain a vegetarian curry.
+
+Example dinner:
+
+- Rice
+- ভেন্ডি দিয়ে আলু রান্না
+
+Other suitable examples include:
+
+- পটল দিয়ে আলু রান্না
+- মিষ্টি কুমড়া দিয়ে আলু রান্না
+- অন্যান্য suitable vegetarian combinations.
+
+## Rule 6: Meat Day and Skin Fry Restriction
+
+On any day when meat is cooked, চামড়া ভাজি must not be included.
+
+Reason: চামড়া is considered part of the meat preparation.
+
+This restriction must apply to all meals on that day.
+
+## Rule 7: Breakfast and Lunch Duplication Restriction
+
+The same food preparation must not appear in both:
+
+- Breakfast
+- Lunch
+
+For example:
+
+If আলু ভাজি is selected for breakfast, do not select the same preparation as the lunch vegetable/fry item.
+
+## Rule 8: Previous Day Item Duplication Restriction
+
+This is one of the most important rules.
+
+No food item from the previous day may appear anywhere in the current day.
+
+Compare all three meals.
+
+Example:
+
+Previous day:
+
+- Breakfast: আলু ভাজি
+- Lunch: রুই মাছ, বরবটি
+- Dinner: ফুলকপি
+
+The next day must not contain:
+
+- আলু ভাজি
+- রুই মাছ
+- বরবটি
+- ফুলকপি
+
+This restriction applies to:
+
+- Breakfast items
+- Vegetable/fry items
+- Curry items
+- Fish
+- Meat
+- Eggs
+- Bhorta
+- Dal
+- Salad
+- Extra items
+
+Treat identical food items as duplicates even if they appear in different meal sections.
+
+Use canonical food item IDs to detect duplication rather than relying only on text matching.
+
+## Rule 9: Monthly Variety
+
+- Distribute fish, meat, eggs, and bhorta meals throughout the month.
+- Avoid repetitive meal patterns.
+- Use the available food items in a balanced manner.
+- Do not overuse the same vegetables.
+- Avoid repeating the same meal combinations frequently.
+- Maintain variety across all three meals.
+
+## Rule 10: Weekly Boundary Validation
+
+The previous-day restriction must also work across weekly sections.
+
+For example:
+
+The last day of Week 1 and the first day of Week 2 must be compared.
+
+The same applies to every other weekly boundary.
+
+The last day of the previous month must also be considered if an adjacent monthly plan exists.
+
+If no previous plan exists, do not assume any previous-day meal.
+
+---
+
+# 7. Weekly Meal Plan Organization
+
+The monthly meal plan must be divided into seven-day sections.
+
+Example:
+
+For December 2026:
+
+- Week 1: December 1–7
+- Week 2: December 8–14
+- Week 3: December 15–21
+- Week 4: December 22–28
+- Week 5: December 29–31
+
+The final section may contain fewer than seven days.
+
+## 7.1 Meal Plan Viewing Options
+
+Provide two viewing modes:
+
+### A. Weekly View
+
+Display individual weekly sections.
+
+I should be able to select any week and view its complete meal plan.
+
+Example:
+
+- Week 1
+- Week 2
+- Week 3
+- Week 4
+- Week 5
+
+### B. Full Monthly View
+
+Provide an option to view the complete monthly meal plan in one continuous list.
+
+The user must be able to switch between weekly and monthly views easily.
+
+## 7.2 Monthly Plan Management
+
+Provide the following functionality:
+
+- Select month and year.
+- Generate monthly meal plan.
+- Regenerate a selected week.
+- Regenerate the complete month.
+- Save generated meal plans locally.
+- View previously generated monthly plans.
+- Edit individual meal items manually.
+- Delete a monthly plan.
+- Regenerate a meal plan while preserving manually locked items.
+
+After manual editing, revalidate all meal planning rules.
+
+Do not automatically overwrite a saved plan without user confirmation.
+
+---
+
+# 8. AI Configuration – Google AI Studio
+
+Create a dedicated AI Configuration screen.
+
+This screen must allow me to configure the Google Gemini API.
+
+## 8.1 API Configuration
+
+Provide:
+
+1. Google AI Studio API Key input.
+2. Show/Hide API Key option.
+3. Gemini Model selection dropdown.
+4. Test Connection button.
+5. Connection status indicator.
+6. Save Configuration button.
+
+The model selection must support available Gemini models compatible with the application's API and structured JSON output requirements.
+
+Do not hardcode an outdated model name.
+
+Where supported, retrieve available models from the Google API or maintain a configurable supported-model list.
+
+## 8.2 Test Connection
+
+When I click Test Connection:
+
+1. Validate that the API key is not empty.
+2. Validate that a model is selected.
+3. Send a lightweight test request to the selected Gemini model.
+4. Check whether the API responds successfully.
+5. Verify that the returned response can be parsed.
+6. Display a clear success or failure message.
+
+Example success:
+
+"Google Gemini API connection successful. You can now generate meal plans."
+
+Example failure:
+
+"Connection failed. Please verify your API key, selected model, network connection, or API access."
+
+Handle:
+
+- Invalid API key.
+- Unsupported model.
+- Network errors.
+- API quota exceeded.
+- Rate limits.
+- Server errors.
+- Malformed responses.
+
+Only allow AI generation when the connection is verified.
+
+If the API key or selected model changes, invalidate the previous connection status and require another connection test.
+
+## 8.3 API Key Security
+
+Do not expose the API key in application logs, source control, or error messages.
+
+Prefer using a secure backend proxy to communicate with Gemini, keeping the API key on the server.
+
+If this application has no backend, explain the security limitations of directly embedding a Google API key in an Android application before implementing the client-side approach.
+
+Use secure local storage for any locally persisted sensitive configuration, and never assume that encrypted local storage makes a client-side API key completely secret.
+
+---
+
+# 9. AI Meal Plan Generation Workflow
+
+The application must follow this workflow:
+
+### Step 1: User Configuration
+
+The user selects:
+
+- Month.
+- Year.
+- Gemini model.
+- Existing food item categories and items from the local database.
+
+### Step 2: Database Retrieval
+
+Retrieve all enabled food items from the local database.
+
+Group the items by category.
+
+Include their unique IDs, names, and category information.
+
+### Step 3: AI Request
+
+Send the following information to Gemini:
+
+- Selected month and year.
+- Number of calendar days.
+- Available food items.
+- Food item categories.
+- All mandatory meal planning rules.
+- Previous day's meals, if applicable.
+- Any manually locked meals or food selections.
+
+Ask Gemini to generate a complete monthly meal plan.
+
+### Step 4: Structured Response
+
+The AI must return valid JSON.
+
+Do not return Markdown, explanatory text, or code fences as the main response.
+
+Use a consistent schema similar to:
+
+{
+  "month": 12,
+  "year": 2026,
+  "weeks": [
+    {
+      "weekNumber": 1,
+      "startDate": "2026-12-01",
+      "endDate": "2026-12-07",
+      "days": [
+        {
+          "date": "2026-12-01",
+          "dayName": "Tuesday",
+          "breakfast": {
+            "baseItem": "রুটি",
+            "foodItemIds": ["item_id_1"]
+          },
+          "lunch": {
+            "baseItem": "ভাত",
+            "vegetableItemIds": ["item_id_2"],
+            "curryItemIds": ["item_id_3"],
+            "bhortaItemIds": [],
+            "dalIncluded": false,
+            "saladItemIds": [],
+            "extraItemIds": []
+          },
+          "dinner": {
+            "baseItem": "ভাত",
+            "foodItemIds": ["item_id_4"]
+          },
+          "mealType": "normal"
+        }
+      ]
+    }
+  ]
+}
+
+This is an illustrative schema. Adapt it where necessary, but preserve the ability to validate every meal planning rule.
+
+All selected food item IDs must exist in the local database.
+
+Never allow Gemini to invent food items that are not available in the database.
+
+### Step 5: Local Validation
+
+This is critical.
+
+Do not trust the AI response without validation.
+
+Implement a separate deterministic meal plan validation engine inside the application.
+
+Validate:
+
+1. Every calendar day is present.
+2. Every day has all required meals.
+3. Breakfast has exactly one food item.
+4. Lunch has exactly one vegetable/fry item and one valid curry/protein item, except for the specified bhorta-day structure.
+5. Normal fish curry days include fish.
+6. Meat days do not include চামড়া ভাজি.
+7. Bhorta days contain at least two different bhortas and dal.
+8. Bhorta days have no fish or meat curry.
+9. Bhorta days have vegetarian dinner.
+10. No consecutive-day fish.
+11. No consecutive-day meat.
+12. No consecutive-day eggs.
+13. No consecutive-day bhorta.
+14. No previous-day food item duplication across all meals.
+15. No breakfast/lunch duplication.
+16. Weekly boundaries are validated.
+17. All food item IDs exist and are enabled.
+
+Use canonical item IDs and category/type metadata for validation.
+
+If the AI violates any rule:
+
+- Identify the exact validation errors.
+- Send a correction request to Gemini.
+- Request regeneration of the affected day or section.
+- Validate again.
+- Repeat within a reasonable retry limit.
+
+If the response still fails validation, do not save it as a valid meal plan.
+
+Display the validation errors clearly.
+
+The validation engine must be independent of Gemini so that application-side rules remain authoritative.
+
+---
+
+# 10. Grocery List Generation
+
+The Grocery List feature is the second major functionality.
+
+It must automatically generate grocery shopping lists based on the selected monthly or weekly meal plan.
+
+For example:
+
+If I select:
+
+December 2026 → Week 2
+
+The application must analyze all meals from December 8–14 and determine which groceries are required.
+
+## 10.1 Weekly Grocery Lists
+
+Generate separate grocery lists for:
+
+- Week 1
+- Week 2
+- Week 3
+- Week 4
+- Week 5
+
+Each weekly grocery list must be generated from the corresponding week's meal plan.
+
+Do not include groceries that are only required in other weeks.
+
+## 10.2 Full Monthly Grocery List
+
+Provide an option to generate the complete monthly grocery list.
+
+Combine the ingredients required across all days of the month.
+
+Avoid duplicate grocery items.
+
+For example:
+
+If potatoes are needed on five different days, show potatoes as one aggregated grocery item rather than five separate entries.
+
+## 10.3 Ingredient Mapping
+
+An important requirement:
+
+Meal item names are not always raw grocery ingredients.
+
+For example:
+
+"আলু ভর্তা" requires:
+
+- Potato
+- Onion
+- Green chili
+- Oil
+- Salt
+
+"রুই মাছ" requires:
+
+- Rui fish
+- Onion
+- Turmeric
+- Chili
+- Oil
+- Salt
+
+Therefore, implement an ingredient mapping system.
+
+Each food item should optionally have an editable ingredient recipe containing:
+
+- Ingredient name.
+- Quantity.
+- Unit.
+- Ingredient category.
+- Quantity per serving or per recipe.
+
+Provide the ability to add, edit, and delete ingredients for every food item.
+
+Also provide editable default ingredient mappings for common dishes.
+
+If a dish does not have an ingredient mapping, do not silently guess its shopping requirements.
+
+Mark it as "Ingredient mapping required" and allow the user to complete it.
+
+## 10.4 Grocery Quantity Calculation
+
+The grocery system should support:
+
+- Ingredient quantity.
+- Measurement units (kg, gram, liter, ml, pieces, etc.).
+- Number of servings or household members.
+- Aggregation of identical ingredients.
+- Conversion between compatible units where appropriate.
+
+Allow the user to configure the household serving size.
+
+For example:
+
+If a meal requires 500 grams of potatoes and another meal requires 1 kilogram of potatoes, the combined grocery list should show:
+
+Potato: 1.5 kg.
+
+Avoid inaccurate unit conversions.
+
+## 10.5 Grocery List User Interface
+
+Each weekly grocery list must display:
+
+- Grocery item name.
+- Required quantity.
+- Measurement unit.
+- Checkbox.
+- Purchased status.
+
+I should be able to:
+
+- Mark items as purchased.
+- Unmark purchased items.
+- Edit quantities.
+- Add additional grocery items.
+- Remove unnecessary grocery items.
+- View pending items.
+- View completed items.
+- Reset purchased status when required.
+
+The grocery list must be saved locally.
+
+Changes must persist after closing and reopening the application.
+
+---
+
+# 11. Integration with Existing Bazar Module
+
+The new grocery planner must integrate with the existing Bazar section.
+
+The weekly grocery list should be transferable to the existing Bazar list.
+
+Provide an action:
+
+**Add to Bazar List**
+
+When selected:
+
+1. Take the selected week's grocery items.
+2. Compare them with existing Bazar items.
+3. Avoid duplicate entries where appropriate.
+4. Add missing items to the existing Bazar list.
+5. Preserve existing Bazar data and functionality.
+
+If an item already exists in the Bazar list, provide a sensible option to update its quantity rather than creating another duplicate.
+
+Do not automatically delete or overwrite existing Bazar items.
+
+---
+
+# 12. Local Database Design
+
+Use the existing database technology if available.
+
+If the application uses Room, continue using Room.
+
+Otherwise, evaluate the existing persistence layer before introducing a new database dependency.
+
+The database should support entities similar to:
+
+### FoodCategory
+
+- id
+- name
+- description
+- categoryType
+- sortOrder
+- isActive
+
+### FoodItem
+
+- id
+- name
+- categoryId
+- foodType
+- isVegetarian
+- containsFish
+- containsMeat
+- containsEgg
+- isBhorta
+- isDal
+- isSkinFry
+- isActive
+
+### Ingredient
+
+- id
+- name
+- category
+- defaultUnit
+
+### FoodItemIngredient
+
+- id
+- foodItemId
+- ingredientId
+- quantity
+- unit
+
+### MealPlan
+
+- id
+- month
+- year
+- status
+- createdAt
+- updatedAt
+
+### MealPlanDay
+
+- id
+- mealPlanId
+- date
+- breakfastData
+- lunchData
+- dinnerData
+- validationStatus
+
+### GroceryList
+
+- id
+- mealPlanId
+- weekNumber
+- startDate
+- endDate
+- isMonthlyList
+- createdAt
+
+### GroceryListItem
+
+- id
+- groceryListId
+- ingredientId
+- quantity
+- unit
+- isPurchased
+
+### AIConfiguration
+
+- id
+- provider
+- selectedModel
+- encryptedApiKeyReference
+- lastConnectionStatus
+- updatedAt
+
+Adapt these entities to the existing architecture.
+
+Use proper foreign keys, indexes, migrations, and relationships.
+
+Avoid storing complex meal plan data as unstructured strings when normalized relationships would be more maintainable.
+
+---
+
+# 13. UI/UX Requirements
+
+The application must have a clean, modern, mobile-friendly interface.
+
+Follow the existing app's design language.
+
+Do not introduce an unrelated visual design system.
+
+## Meal Dashboard
+
+Display:
+
+- Current month.
+- Current meal plan status.
+- Generate Meal Plan button.
+- View Monthly Plan.
+- View Weekly Plan.
+- View Grocery Lists.
+- Food Items Management.
+- AI Connection Status.
+
+## Food Items Management
+
+Display categories in an organized manner.
+
+Each category should allow:
+
+- Expand/collapse.
+- View items.
+- Add item.
+- Edit item.
+- Delete item.
+
+## Monthly Meal Plan Screen
+
+Provide:
+
+- Month/year selector.
+- Weekly section selector.
+- Full Month View.
+- Generate button.
+- Regenerate button.
+- Edit button.
+- Save functionality.
+
+Each day should be presented clearly with separate Breakfast, Lunch, and Dinner sections.
+
+## Grocery List Screen
+
+Provide:
+
+- Weekly selection.
+- Monthly grocery list.
+- Ingredient quantities.
+- Purchased checkboxes.
+- Add to Bazar button.
+
+## AI Configuration Screen
+
+Provide:
+
+- API key input.
+- Model selector.
+- Test Connection.
+- Connection status.
+- Save Configuration.
+
+Use proper loading indicators, error messages, confirmation dialogs, and empty states.
+
+---
+
+# 14. Performance and Reliability
+
+The application must:
+
+1. Generate and validate meal plans without blocking the UI thread.
+2. Handle large monthly JSON responses efficiently.
+3. Handle API failures gracefully.
+4. Preserve locally saved data.
+5. Avoid duplicate monthly plans.
+6. Prevent accidental data loss.
+7. Support offline viewing of previously generated meal plans.
+8. Support offline editing of food items and saved grocery lists.
+9. Use proper lifecycle-aware state management.
+10. Avoid unnecessary API calls.
+
+Do not call Gemini repeatedly for every individual day.
+
+Prefer generating the monthly plan in a controlled number of requests, with targeted regeneration only when necessary.
+
+If token limits require multiple requests, split generation into weekly batches while maintaining previous-day context and monthly validation.
+
+---
+
+# 15. Testing Requirements
+
+Implement appropriate unit tests and integration tests.
+
+At minimum, test the following scenarios:
+
+### Food Management
+
+- Add a new food item.
+- Edit a food item.
+- Delete a food item.
+- Add a new category.
+- Disable a food item.
+
+### AI Configuration
+
+- Empty API key.
+- Invalid API key.
+- Valid API key.
+- Unsupported model.
+- Connection failure.
+- Successful connection.
+
+### Meal Plan Validation
+
+- Consecutive fish detection.
+- Consecutive meat detection.
+- Consecutive egg detection.
+- Consecutive bhorta detection.
+- Bhorta day validation.
+- Meat and skin fry conflict.
+- Breakfast/lunch duplication.
+- Previous-day duplication.
+- Weekly boundary duplication.
+- Invalid food item IDs.
+- Missing dates.
+
+### Grocery List
+
+- Generate weekly grocery list.
+- Generate monthly grocery list.
+- Aggregate duplicate ingredients.
+- Convert compatible units.
+- Mark items as purchased.
+- Edit grocery quantities.
+- Transfer items to the existing Bazar list.
+
+Ensure that the validation engine has comprehensive automated tests.
+
+---
+
+# 16. Implementation Phases
+
+Implement this feature in the following phases.
+
+### Phase 1: Project Analysis
+
+Analyze the existing project and report:
+
+- Architecture.
+- Existing database.
+- Existing navigation.
+- Existing Bazar functionality.
+- Recommended implementation approach.
+- Required dependencies, if any.
+
+Do not modify the project yet.
+
+### Phase 2: Navigation and Database
+
+Implement:
+
+- Hamburger navigation integration.
+- Meal module navigation.
+- Local database entities.
+- Initial food categories.
+- Initial food item population.
+- Food item CRUD operations.
+
+### Phase 3: Meal Management UI
+
+Implement:
+
+- Meal dashboard.
+- Food item management.
+- Category management.
+- AI configuration screen.
+
+### Phase 4: Gemini API Integration
+
+Implement:
+
+- API key configuration.
+- Gemini model selection.
+- Connection testing.
+- Secure API communication.
+- Structured JSON response handling.
+
+### Phase 5: Meal Plan Generation
+
+Implement:
+
+- Monthly meal generation.
+- Weekly organization.
+- Full monthly view.
+- Deterministic validation engine.
+- Automatic AI correction.
+- Manual meal editing.
+- Plan persistence.
+
+### Phase 6: Grocery Planner
+
+Implement:
+
+- Ingredient mapping.
+- Recipe management.
+- Weekly grocery list.
+- Monthly grocery list.
+- Quantity aggregation.
+- Purchased status.
+- Bazar integration.
+
+### Phase 7: Testing and Finalization
+
+Perform:
+
+- Unit testing.
+- Integration testing.
+- Database migration testing.
+- API failure testing.
+- UI testing.
+- Existing Bazar regression testing.
+
+Fix all identified issues before declaring the implementation complete.
+
+---
+
+# 17. Final Acceptance Criteria
+
+The feature will be considered complete only when:
+
+1. Hamburger navigation works correctly.
+2. Existing Bazar functionality remains intact.
+3. Food items are stored locally.
+4. Categories and food items can be added, edited, and deleted.
+5. Google AI Studio API configuration works.
+6. Gemini model selection works.
+7. API connection testing works.
+8. A complete monthly meal plan can be generated.
+9. The generated plan strictly follows all meal planning rules.
+10. Monthly plans are divided into seven-day sections.
+11. Weekly and full-month viewing both work.
+12. Manual meal editing works.
+13. Meal plans are saved locally.
+14. Weekly grocery lists are generated correctly.
+15. Monthly grocery lists are generated correctly.
+16. Ingredient quantities are aggregated accurately.
+17. Missing ingredient mappings are identified.
+18. Grocery items can be marked as purchased.
+19. Grocery items can be transferred to the existing Bazar list.
+20. Previously saved plans and lists remain accessible offline.
+21. All mandatory validation tests pass.
+
+---
+
+# 18. Important Instructions for the AI Developer
+
+Work directly with my existing Android application.
+
+Do not create a separate demo application.
+
+Do not assume that Gemini will always return correct results.
+
+The local database and deterministic validation engine must remain the source of truth for food items and meal planning constraints.
+
+Gemini should be responsible for generating meal combinations, distributing food items, and preparing structured meal plans.
+
+The application itself must validate every generated plan before saving it.
+
+The grocery planner should use ingredient mappings and quantities rather than simply copying meal names into the grocery list.
+
+Keep the implementation modular, scalable, maintainable, and production-ready.
+
+**First complete Phase 1 and present your analysis and proposed implementation plan. Wait for my approval before proceeding with the implementation phases.**

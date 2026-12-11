@@ -51,6 +51,7 @@ class BazarRepository(private val db: AppDatabase) {
                 if (existing.budget == 10000.0) {
                     monthDao.updateMonth(existing.copy(budget = DEFAULT_BUDGET))
                 }
+                upgradeBazarVegetableCategoryIfNeeded(monthKey)
                 return@withTransaction
             }
 
@@ -76,6 +77,7 @@ class BazarRepository(private val db: AppDatabase) {
                     )
                 }
                 itemDao.insertItems(newItems)
+                upgradeBazarVegetableCategoryIfNeeded(monthKey)
             } else {
                 // No earlier month, copy from any existing month or seed
                 val allMonths = monthDao.getAllMonthsSync()
@@ -93,10 +95,363 @@ class BazarRepository(private val db: AppDatabase) {
                         )
                     }
                     itemDao.insertItems(newItems)
+                    upgradeBazarVegetableCategoryIfNeeded(monthKey)
                 } else {
                     seedInitialDatabase(monthKey)
                 }
             }
+        }
+    }
+
+    private data class SeedItem(
+        val catName: String,
+        val name: String,
+        val buyQty: Double,
+        val buyUnit: String,
+        val totalTaka: Double,
+        val refQty: Double = buyQty,
+        val refUnit: String = buyUnit
+    )
+
+    private val vegetableItems = listOf(
+        SeedItem("শাকসবজি", "আলু", 5.0, "কেজি", 150.0),
+        SeedItem("শাকসবজি", "লালশাক", 1.0, "কেজি", 40.0),
+        SeedItem("শাকসবজি", "সবুজ শাক", 1.0, "কেজি", 40.0),
+        SeedItem("শাকসবজি", "পালং শাক", 1.0, "কেজি", 50.0),
+        SeedItem("শাকসবজি", "পুঁইশাক", 1.0, "কেজি", 50.0),
+        SeedItem("শাকসবজি", "মিষ্টি কুমড়ার শাক", 1.0, "কেজি", 30.0),
+        SeedItem("শাকসবজি", "কচুর পাতা", 1.0, "কেজি", 30.0),
+        SeedItem("শাকসবজি", "পাতাকপি", 2.0, "পিস", 60.0),
+        SeedItem("শাকসবজি", "ফুলকপি", 2.0, "পিস", 80.0),
+        SeedItem("শাকসবজি", "লাউ", 1.0, "পিস", 60.0),
+        SeedItem("শাকসবজি", "বেগুন", 2.0, "কেজি", 100.0),
+        SeedItem("শাকসবজি", "পটল", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "ভেন্ডি", 1.0, "কেজি", 50.0),
+        SeedItem("শাকসবজি", "বরবটি", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "শিম", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "মিষ্টি কুমড়া", 1.0, "পিস", 60.0),
+        SeedItem("শাকসবজি", "টমেটো", 1.0, "কেজি", 80.0),
+        SeedItem("শাকসবজি", "কাঁচা পেঁপে", 2.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "কাঁচা কলা", 4.0, "পিস", 40.0),
+        SeedItem("শাকসবজি", "কচুর লতি", 1.0, "কেজি", 70.0),
+        SeedItem("শাকসবজি", "কচুর মুখি", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "ওল", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "মিচুড়ি", 1.0, "কেজি", 50.0),
+        SeedItem("শাকসবজি", "ধুন্দল", 1.0, "কেজি", 50.0),
+        SeedItem("শাকসবজি", "মেটে আলু", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "মুলা", 1.0, "কেজি", 40.0),
+        SeedItem("শাকসবজি", "গাজর", 1.0, "কেজি", 80.0),
+        SeedItem("শাকসবজি", "শসা", 1.0, "কেজি", 60.0),
+        SeedItem("শাকসবজি", "লেবু", 4.0, "পিস", 30.0)
+    )
+
+    private val meatItems = listOf(
+        SeedItem("মাংস", "ব্রয়লার মুরগি", 1.0, "পিস", 360.0),
+        SeedItem("মাংস", "সোনালী মুরগি", 1.0, "পিস", 500.0),
+        SeedItem("মাংস", "গরুর মাংস", 1.5, "কেজি", 1200.0),
+        SeedItem("মাংস", "খাসি", 1.0, "কেজি", 1300.0),
+        SeedItem("মাংস", "গরুর মগজ", 2.0, "পিস", 400.0),
+        SeedItem("মাংস", "গরুর ফেফসা", 2.5, "কেজি", 600.0),
+        SeedItem("মাংস", "গরুর কলিজা", 1.0, "সরাসরি টাকা", 400.0),
+        SeedItem("মাংস", "খাসির পা", 1.0, "সরাসরি টাকা", 0.0),
+        SeedItem("মাংস", "ভুঁড়ি", 1.0, "সরাসরি টাকা", 0.0),
+        SeedItem("মাংস", "হাঁস", 1.0, "পিস", 550.0)
+    )
+
+    private val fishItems = listOf(
+        SeedItem("মাছ", "রুই মাছ", 4.0, "পিস", 1200.0),
+        SeedItem("মাছ", "পাকাল", 1.0, "কেজি", 1000.0),
+        SeedItem("মাছ", "জিয়েল", 1.0, "কেজি", 300.0),
+        SeedItem("মাছ", "টাকি", 1.0, "কেজি", 250.0),
+        SeedItem("মাছ", "বাটা", 1.0, "কেজি", 300.0),
+        SeedItem("মাছ", "ইলিশ", 4.0, "পিস", 1600.0),
+        SeedItem("মাছ", "চিংড়ি", 0.5, "কেজি", 400.0),
+        SeedItem("মাছ", "টেংরা", 1.0, "কেজি", 700.0),
+        SeedItem("মাছ", "তেলাপিয়া", 1.0, "কেজি", 220.0),
+        SeedItem("মাছ", "পাবদা", 0.5, "কেজি", 350.0),
+        SeedItem("মাছ", "পুটি", 0.5, "কেজি", 150.0),
+        SeedItem("মাছ", "বেলে", 0.5, "কেজি", 400.0)
+    )
+
+    suspend fun upgradeBazarVegetableCategoryIfNeeded(monthKey: String) {
+        val categories = categoryDao.getCategoriesSync()
+        val eggVegCat = categories.find { it.name == "ডিম ও সবজি" }
+        var shakShobjiCat = categories.find { it.name == "শাকসবজি" }
+        var eggCat = categories.find { it.name == "ডিম" }
+
+        if (eggVegCat != null) {
+            if (eggCat == null) {
+                categoryDao.updateCategory(eggVegCat.copy(name = "ডিম", emoji = "🥚", sortOrder = 6))
+                eggCat = eggVegCat.copy(name = "ডিম", emoji = "🥚", sortOrder = 6)
+            } else {
+                val items = itemDao.getAllItemsSync().filter { it.categoryId == eggVegCat.id }
+                for (item in items) {
+                    itemDao.updateItem(item.copy(categoryId = eggCat.id))
+                }
+                categoryDao.deleteCategory(eggVegCat)
+            }
+        } else if (eggCat == null) {
+            val id = categoryDao.insertCategory(CategoryEntity(name = "ডিম", emoji = "🥚", sortOrder = 6))
+            eggCat = CategoryEntity(id = id, name = "ডিম", emoji = "🥚", sortOrder = 6)
+        }
+
+        if (shakShobjiCat == null) {
+            val id = categoryDao.insertCategory(CategoryEntity(name = "শাকসবজি", emoji = "🥬", sortOrder = 7))
+            shakShobjiCat = CategoryEntity(id = id, name = "শাকসবজি", emoji = "🥬", sortOrder = 7)
+        }
+
+        // Keep standard sort orders
+        val desiredOrders = mapOf(
+            "মসলা" to 1,
+            "ডাল ও চাল" to 2,
+            "তেল-চিনি-লবণ" to 3,
+            "মাছ" to 4,
+            "মাংস" to 5,
+            "ডিম" to 6,
+            "শাকসবজি" to 7,
+            "নাস্তা" to 8,
+            "পরিষ্কার সামগ্রী" to 9,
+            "অন্যান্য" to 10
+        )
+        val refreshedCategories = categoryDao.getCategoriesSync()
+        for (cat in refreshedCategories) {
+            val desired = desiredOrders[cat.name]
+            if (desired != null && cat.sortOrder != desired) {
+                categoryDao.updateCategory(cat.copy(sortOrder = desired))
+            }
+        }
+
+        // Delete legacy generic 'কাঁচা সবজি' item
+        val allItems = itemDao.getAllItemsSync()
+        allItems.filter { it.name == "কাঁচা সবজি" }.forEach {
+            itemDao.deleteItem(it)
+        }
+
+        // Delete bhaji dish items (already covered by curry / raw vegetables)
+        val bhajiNamesToRemove = setOf(
+            "পটল ভাজি",
+            "মিষ্টি কুমড়া ভাজি",
+            "কচুর পাতা ঘণ্ট",
+            "পাতাকপি-ডাল ভাজি",
+            "ফুলকপি-আলু ভাজি",
+            "মুলা-বেগুন",
+            "চামড়া ভাজি",
+            "আলু ভাজি",
+            "ধুন্দল ভাজি",
+            "ঢেঁড়স ভাজি",
+            "বরবটি আলু ভাজি",
+            "শিম আলু ভাজি",
+            "পেঁপে ভাজি",
+            "কলা ঘণ্টো",
+            "আলু ঘণ্টো",
+            "ডাল দিয়ে পালং শাক"
+        )
+        allItems.filter { it.name in bhajiNamesToRemove }.forEach {
+            itemDao.deleteItem(it)
+        }
+
+        // Reassign any non-egg items (like 'আলু') from 'ডিম' to 'শাকসবজি'
+        allItems.filter { it.name !in bhajiNamesToRemove && it.name != "কাঁচা সবজি" && it.name != "ডিম" && it.categoryId == eggCat.id }.forEach {
+            itemDao.updateItem(it.copy(categoryId = shakShobjiCat.id))
+        }
+
+        // Seed missing vegetable items for monthKey
+        val targetCatId = shakShobjiCat.id
+        val monthItems = itemDao.getItemsForMonthSync(monthKey)
+        val existingNamesLower = monthItems.filter { it.categoryId == targetCatId }.map { it.name.trim().lowercase() }.toSet()
+
+        var sortIdx = (monthItems.maxOfOrNull { it.sortOrder } ?: 0) + 1
+        val itemsToAdd = vegetableItems.filter { it.name.trim().lowercase() !in existingNamesLower }.map { seed ->
+            val rate = PriceCalculator.calculateRateFromRefPrice(seed.totalTaka, seed.buyQty, seed.buyUnit)
+            val estimated = PriceCalculator.calculateEstimated(rate, seed.buyQty, seed.buyUnit)
+            ItemEntity(
+                monthKey = monthKey,
+                categoryId = targetCatId,
+                name = seed.name,
+                buyQty = seed.buyQty,
+                buyUnit = seed.buyUnit,
+                rate = rate,
+                refQty = seed.refQty,
+                refUnit = seed.refUnit,
+                estimated = estimated,
+                actualPrice = null,
+                done = false,
+                disabled = false,
+                sortOrder = sortIdx++
+            )
+        }
+        if (itemsToAdd.isNotEmpty()) {
+            itemDao.insertItems(itemsToAdd)
+        }
+
+        // Sync meat items from meal list
+        val meatCat = categories.find { it.name == "মাংস" }
+        if (meatCat != null) {
+            val meatRenames = mapOf(
+                "গরু" to "গরুর মাংস",
+                "কলিজা" to "গরুর কলিজা",
+                "ফেকসা" to "গরুর ফেফসা",
+                "ঘেলু" to "গরুর মগজ",
+                "পা" to "খাসির পা",
+                "ব্রয়লার মুরগি (২ কেজি)" to "ব্রয়লার মুরগি",
+                "সোনালী মুরগি (১.৫ কেজি)" to "সোনালী মুরগি"
+            )
+            allItems.filter { it.categoryId == meatCat.id && it.name in meatRenames }.forEach { oldItem ->
+                val newName = meatRenames[oldItem.name] ?: return@forEach
+                if (allItems.none { it.categoryId == meatCat.id && it.name == newName }) {
+                    itemDao.updateItem(oldItem.copy(name = newName))
+                }
+            }
+
+            val refreshedMonthItems = itemDao.getItemsForMonthSync(monthKey)
+            val existingMeatNamesLower = refreshedMonthItems
+                .filter { it.categoryId == meatCat.id }
+                .map { it.name.trim().lowercase() }
+                .toSet()
+
+            var meatSortIdx = (refreshedMonthItems.maxOfOrNull { it.sortOrder } ?: 0) + 1
+            val missingMeatToAdd = meatItems.filter { seed ->
+                val seedLower = seed.name.trim().lowercase()
+                seedLower !in existingMeatNamesLower &&
+                    when (seed.name) {
+                        "গরুর মাংস" -> "গরু" !in existingMeatNamesLower
+                        "গরুর কলিজা" -> "কলিজা" !in existingMeatNamesLower
+                        "গরুর ফেফসা" -> "ফেকসা" !in existingMeatNamesLower
+                        "গরুর মগজ" -> "ঘেলু" !in existingMeatNamesLower
+                        "খাসির পা" -> "পা" !in existingMeatNamesLower
+                        "ব্রয়লার মুরগি" -> "ব্রয়লার মুরগি (২ কেজি)" !in existingMeatNamesLower
+                        "সোনালী মুরগি" -> "সোনালী মুরগি (১.৫ কেজি)" !in existingMeatNamesLower
+                        else -> true
+                    }
+            }.map { seed ->
+                val rate = PriceCalculator.calculateRateFromRefPrice(seed.totalTaka, seed.buyQty, seed.buyUnit)
+                val estimated = PriceCalculator.calculateEstimated(rate, seed.buyQty, seed.buyUnit)
+                ItemEntity(
+                    monthKey = monthKey,
+                    categoryId = meatCat.id,
+                    name = seed.name,
+                    buyQty = seed.buyQty,
+                    buyUnit = seed.buyUnit,
+                    rate = rate,
+                    refQty = seed.refQty,
+                    refUnit = seed.refUnit,
+                    estimated = estimated,
+                    actualPrice = null,
+                    done = false,
+                    disabled = false,
+                    sortOrder = meatSortIdx++
+                )
+            }
+            if (missingMeatToAdd.isNotEmpty()) {
+                itemDao.insertItems(missingMeatToAdd)
+            }
+        }
+
+        // Sync fish items from meal list
+        val fishCat = categories.find { it.name == "মাছ" }
+        if (fishCat != null) {
+            val refreshedMonthItems = itemDao.getItemsForMonthSync(monthKey)
+            val existingFishNamesLower = refreshedMonthItems
+                .filter { it.categoryId == fishCat.id }
+                .map { it.name.trim().lowercase() }
+                .toSet()
+
+            var fishSortIdx = (refreshedMonthItems.maxOfOrNull { it.sortOrder } ?: 0) + 1
+            val missingFishToAdd = fishItems.filter { seed ->
+                val seedLower = seed.name.trim().lowercase()
+                seedLower !in existingFishNamesLower &&
+                    when (seed.name) {
+                        "রুই মাছ" -> "রুই" !in existingFishNamesLower
+                        "রুই" -> "রুই মাছ" !in existingFishNamesLower
+                        else -> true
+                    }
+            }.map { seed ->
+                val rate = PriceCalculator.calculateRateFromRefPrice(seed.totalTaka, seed.buyQty, seed.buyUnit)
+                val estimated = PriceCalculator.calculateEstimated(rate, seed.buyQty, seed.buyUnit)
+                ItemEntity(
+                    monthKey = monthKey,
+                    categoryId = fishCat.id,
+                    name = seed.name,
+                    buyQty = seed.buyQty,
+                    buyUnit = seed.buyUnit,
+                    rate = rate,
+                    refQty = seed.refQty,
+                    refUnit = seed.refUnit,
+                    estimated = estimated,
+                    actualPrice = null,
+                    done = false,
+                    disabled = false,
+                    sortOrder = fishSortIdx++
+                )
+            }
+            if (missingFishToAdd.isNotEmpty()) {
+                itemDao.insertItems(missingFishToAdd)
+            }
+        }
+
+        // Split legacy combined spice item ("দারচিনি, এলাচ, তেজপাতা") into 3 separate items
+        splitCombinedSpiceItemsIfNeeded()
+    }
+
+    private suspend fun splitCombinedSpiceItemsIfNeeded() {
+        val allExistingItems = itemDao.getAllItemsSync()
+        val combinedSpices = allExistingItems.filter { item ->
+            val n = item.name.trim()
+            n == "দারচিনি, এলাচ, তেজপাতা" ||
+                (n.contains("দারচিনি") && n.contains("এলাচ") && n.contains("তেজপাতা"))
+        }
+        if (combinedSpices.isEmpty()) return
+
+        val splitSeeds = listOf(
+            SeedItem("মসলা", "দারচিনি", 1.0, "সরাসরি টাকা", 30.0),
+            SeedItem("মসলা", "এলাচ", 1.0, "সরাসরি টাকা", 100.0),
+            SeedItem("মসলা", "তেজপাতা", 1.0, "সরাসরি টাকা", 30.0)
+        )
+
+        for (combined in combinedSpices) {
+            purchaseDao.deletePurchasesForItem(combined.id)
+            itemDao.deleteItem(combined)
+
+            val monthItems = itemDao.getItemsForMonthSync(combined.monthKey)
+            val existingNamesLower = monthItems
+                .filter { it.categoryId == combined.categoryId }
+                .map { it.name.trim().lowercase() }
+                .toSet()
+
+            val toInsertSeeds = splitSeeds.filter { it.name.trim().lowercase() !in existingNamesLower }
+            if (toInsertSeeds.isEmpty()) continue
+
+            val shift = toInsertSeeds.size - 1
+            if (shift > 0) {
+                val shiftedItems = monthItems
+                    .filter { it.sortOrder > combined.sortOrder }
+                    .map { it.copy(sortOrder = it.sortOrder + shift) }
+                if (shiftedItems.isNotEmpty()) {
+                    itemDao.updateItems(shiftedItems)
+                }
+            }
+
+            var nextSort = combined.sortOrder
+            val newItems = toInsertSeeds.map { seed ->
+                val rate = PriceCalculator.calculateRateFromRefPrice(seed.totalTaka, seed.buyQty, seed.buyUnit)
+                val estimated = PriceCalculator.calculateEstimated(rate, seed.buyQty, seed.buyUnit)
+                ItemEntity(
+                    monthKey = combined.monthKey,
+                    categoryId = combined.categoryId,
+                    name = seed.name,
+                    buyQty = seed.buyQty,
+                    buyUnit = seed.buyUnit,
+                    rate = rate,
+                    refQty = seed.refQty,
+                    refUnit = seed.refUnit,
+                    estimated = estimated,
+                    actualPrice = null,
+                    done = false,
+                    disabled = combined.disabled,
+                    sortOrder = nextSort++
+                )
+            }
+            itemDao.insertItems(newItems)
         }
     }
 
@@ -107,10 +462,11 @@ class BazarRepository(private val db: AppDatabase) {
             Triple("তেল-চিনি-লবণ", "🛢️", 3),
             Triple("মাছ", "🐟", 4),
             Triple("মাংস", "🥩", 5),
-            Triple("ডিম ও সবজি", "🥚", 6),
-            Triple("নাস্তা", "🍜", 7),
-            Triple("পরিষ্কার সামগ্রী", "🧼", 8),
-            Triple("অন্যান্য", "📦", 9)
+            Triple("ডিম", "🥚", 6),
+            Triple("শাকসবজি", "🥬", 7),
+            Triple("নাস্তা", "🍜", 8),
+            Triple("পরিষ্কার সামগ্রী", "🧼", 9),
+            Triple("অন্যান্য", "📦", 10)
         )
 
         val catMap = mutableMapOf<String, Long>()
@@ -121,88 +477,66 @@ class BazarRepository(private val db: AppDatabase) {
 
         monthDao.insertMonth(MonthEntity(key = currentMonthKey, budget = DEFAULT_BUDGET))
 
-        data class SeedItem(
-            val catName: String,
-            val name: String,
-            val buyQty: Double,
-            val buyUnit: String,
-            val totalTaka: Double,
-            val refQty: Double = buyQty,
-            val refUnit: String = buyUnit
-        )
-
-        val seedItems = listOf(
+        val seedItems = buildList {
             // মসলা
-            SeedItem("মসলা", "পেয়াজ", 6.0, "কেজি", 300.0),
-            SeedItem("মসলা", "রসুন", 2.0, "কেজি", 200.0),
-            SeedItem("মসলা", "আদা", 0.5, "কেজি", 80.0),
-            SeedItem("মসলা", "জিরা", 0.5, "কেজি", 190.0),
-            SeedItem("মসলা", "দারচিনি, এলাচ, তেজপাতা", 1.0, "সরাসরি টাকা", 150.0),
-            SeedItem("মসলা", "শুকনা মরিচ", 1.0, "সরাসরি টাকা", 40.0),
-            SeedItem("মসলা", "ধনে গুড়া", 100.0, "গ্রাম", 40.0, refQty = 100.0, refUnit = "গ্রাম"),
-            SeedItem("মসলা", "হলুদ", 0.5, "কেজি", 160.0),
+            add(SeedItem("মসলা", "পেয়াজ", 6.0, "কেজি", 300.0))
+            add(SeedItem("মসলা", "রসুন", 2.0, "কেজি", 200.0))
+            add(SeedItem("মসলা", "আদা", 0.5, "কেজি", 80.0))
+            add(SeedItem("মসলা", "জিরা", 0.5, "কেজি", 190.0))
+            add(SeedItem("মসলা", "দারচিনি", 1.0, "সরাসরি টাকা", 30.0))
+            add(SeedItem("মসলা", "এলাচ", 1.0, "সরাসরি টাকা", 100.0))
+            add(SeedItem("মসলা", "তেজপাতা", 1.0, "সরাসরি টাকা", 30.0))
+            add(SeedItem("মসলা", "শুকনা মরিচ", 1.0, "সরাসরি টাকা", 40.0))
+            add(SeedItem("মসলা", "ধনে গুড়া", 100.0, "গ্রাম", 40.0, refQty = 100.0, refUnit = "গ্রাম"))
+            add(SeedItem("মসলা", "হলুদ", 0.5, "কেজি", 160.0))
 
             // ডাল ও চাল
-            SeedItem("ডাল ও চাল", "চাল", 1.0, "বস্তা", 1300.0),
-            SeedItem("ডাল ও চাল", "আটা", 15.0, "কেজি", 600.0),
-            SeedItem("ডাল ও চাল", "মুগডাল", 0.5, "কেজি", 90.0),
-            SeedItem("ডাল ও চাল", "মসুর ডাল", 0.5, "কেজি", 70.0),
-            SeedItem("ডাল ও চাল", "ছোলার ডাল", 0.5, "কেজি", 60.0),
+            add(SeedItem("ডাল ও চাল", "চাল", 1.0, "বস্তা", 1300.0))
+            add(SeedItem("ডাল ও চাল", "আটা", 15.0, "কেজি", 600.0))
+            add(SeedItem("ডাল ও চাল", "মুগডাল", 0.5, "কেজি", 90.0))
+            add(SeedItem("ডাল ও চাল", "মসুর ডাল", 0.5, "কেজি", 70.0))
+            add(SeedItem("ডাল ও চাল", "ছোলার ডাল", 0.5, "কেজি", 60.0))
 
             // তেল-চিনি-লবণ
-            SeedItem("তেল-চিনি-লবণ", "সয়াবিন তেল", 5.0, "লিটার", 1050.0),
-            SeedItem("তেল-চিনি-লবণ", "চিনি", 1.0, "কেজি", 120.0),
-            SeedItem("তেল-চিনি-লবণ", "লবণ", 2.0, "কেজি", 80.0),
+            add(SeedItem("তেল-চিনি-লবণ", "সয়াবিন তেল", 5.0, "লিটার", 1050.0))
+            add(SeedItem("তেল-চিনি-লবণ", "চিনি", 1.0, "কেজি", 120.0))
+            add(SeedItem("তেল-চিনি-লবণ", "লবণ", 2.0, "কেজি", 80.0))
 
-            // মাছ
-            SeedItem("মাছ", "রুই মাছ", 4.0, "পিস", 1200.0),
-            SeedItem("মাছ", "পাকাল", 1.0, "কেজি", 1000.0),
-            SeedItem("মাছ", "জিয়েল", 1.0, "কেজি", 300.0),
-            SeedItem("মাছ", "টাকি", 1.0, "কেজি", 250.0),
-            SeedItem("মাছ", "বাটা", 1.0, "কেজি", 300.0),
-            SeedItem("মাছ", "ইলিশ", 4.0, "পিস", 1600.0),
-            SeedItem("মাছ", "চিংড়ি", 0.5, "কেজি", 400.0),
-            SeedItem("মাছ", "টেংরা", 1.0, "কেজি", 700.0),
+            // মাছ (১২টি মিল আইটেম)
+            addAll(fishItems)
 
-            // মাংস
-            SeedItem("মাংস", "ব্রয়লার মুরগি (২ কেজি)", 1.0, "পিস", 360.0),
-            SeedItem("মাংস", "সোনালী মুরগি (১.৫ কেজি)", 1.0, "পিস", 500.0),
-            SeedItem("মাংস", "গরু", 1.5, "কেজি", 1200.0),
-            SeedItem("মাংস", "খাসি", 1.0, "কেজি", 1300.0),
-            SeedItem("মাংস", "ঘেলু", 2.0, "পিস", 400.0),
-            SeedItem("মাংস", "ফেকসা", 2.5, "কেজি", 600.0),
-            SeedItem("মাংস", "কলিজা", 1.0, "সরাসরি টাকা", 400.0),
-            SeedItem("মাংস", "পা", 1.0, "সরাসরি টাকা", 0.0),
-            SeedItem("মাংস", "ভুঁড়ি", 1.0, "সরাসরি টাকা", 0.0),
+            // মাংস (মিল লিস্টের ৯টি আইটেম + খাসি)
+            addAll(meatItems)
 
-            // ডিম ও সবজি
-            SeedItem("ডিম ও সবজি", "ডিম", 3.0, "খাচি", 1100.0),
-            SeedItem("ডিম ও সবজি", "আলু", 5.0, "কেজি", 150.0),
-            SeedItem("ডিম ও সবজি", "কাঁচা সবজি", 2.0, "কেজি", 120.0),
+            // ডিম
+            add(SeedItem("ডিম", "ডিম", 3.0, "খাচি", 1100.0))
+
+            // শাকসবজি
+            addAll(vegetableItems)
 
             // নাস্তা
-            SeedItem("নাস্তা", "সেমাই", 2.0, "প্যাকেট", 90.0),
-            SeedItem("নাস্তা", "নুডলস", 2.0, "প্যাকেট", 160.0),
-            SeedItem("নাস্তা", "সুজি", 0.5, "কেজি", 50.0),
-            SeedItem("নাস্তা", "মুড়ি", 2.0, "কেজি", 200.0),
-            SeedItem("নাস্তা", "ছোলাচুর", 0.5, "কেজি", 100.0),
-            SeedItem("নাস্তা", "বিস্কুট", 4.0, "প্যাকেট", 200.0),
+            add(SeedItem("নাস্তা", "সেমাই", 2.0, "প্যাকেট", 90.0))
+            add(SeedItem("নাস্তা", "নুডলস", 2.0, "প্যাকেট", 160.0))
+            add(SeedItem("নাস্তা", "সুজি", 0.5, "কেজি", 50.0))
+            add(SeedItem("নাস্তা", "মুড়ি", 2.0, "কেজি", 200.0))
+            add(SeedItem("নাস্তা", "ছোলাচুর", 0.5, "কেজি", 100.0))
+            add(SeedItem("নাস্তা", "বিস্কুট", 4.0, "প্যাকেট", 200.0))
 
             // পরিষ্কার সামগ্রী
-            SeedItem("পরিষ্কার সামগ্রী", "সাবান", 4.0, "পিস", 200.0),
-            SeedItem("পরিষ্কার সামগ্রী", "ভিম", 5.0, "পিস", 50.0),
-            SeedItem("পরিষ্কার সামগ্রী", "হুইল পাউডার", 2.0, "কেজি", 250.0),
-            SeedItem("পরিষ্কার সামগ্রী", "হারপিক", 2.0, "পিস", 200.0),
+            add(SeedItem("পরিষ্কার সামগ্রী", "সাবান", 4.0, "পিস", 200.0))
+            add(SeedItem("পরিষ্কার সামগ্রী", "ভিম", 5.0, "পিস", 50.0))
+            add(SeedItem("পরিষ্কার সামগ্রী", "হুইল পাউডার", 2.0, "কেজি", 250.0))
+            add(SeedItem("পরিষ্কার সামগ্রী", "হারপিক", 2.0, "পিস", 200.0))
 
             // অন্যান্য
-            SeedItem("অন্যান্য", "খেজুর", 1.0, "কেজি", 600.0),
-            SeedItem("অন্যান্য", "সাদা তিল", 100.0, "গ্রাম", 40.0, refQty = 100.0, refUnit = "গ্রাম"),
-            SeedItem("অন্যান্য", "তিশি", 100.0, "গ্রাম", 30.0, refQty = 100.0, refUnit = "গ্রাম"),
-            SeedItem("অন্যান্য", "মেথি", 200.0, "গ্রাম", 40.0, refQty = 200.0, refUnit = "গ্রাম"),
-            SeedItem("অন্যান্য", "চিয়াসিড", 250.0, "গ্রাম", 110.0, refQty = 250.0, refUnit = "গ্রাম"),
-            SeedItem("অন্যান্য", "কলা", 1.0, "সরাসরি টাকা", 200.0),
-            SeedItem("অন্যান্য", "ডায়াবেটিস বিস্কুট", 1.0, "সরাসরি টাকা", 0.0)
-        )
+            add(SeedItem("অন্যান্য", "খেজুর", 1.0, "কেজি", 600.0))
+            add(SeedItem("অন্যান্য", "সাদা তিল", 100.0, "গ্রাম", 40.0, refQty = 100.0, refUnit = "গ্রাম"))
+            add(SeedItem("অন্যান্য", "তিশি", 100.0, "গ্রাম", 30.0, refQty = 100.0, refUnit = "গ্রাম"))
+            add(SeedItem("অন্যান্য", "মেথি", 200.0, "গ্রাম", 40.0, refQty = 200.0, refUnit = "গ্রাম"))
+            add(SeedItem("অন্যান্য", "চিয়াসিড", 250.0, "গ্রাম", 110.0, refQty = 250.0, refUnit = "গ্রাম"))
+            add(SeedItem("অন্যান্য", "কলা", 1.0, "সরাসরি টাকা", 200.0))
+            add(SeedItem("অন্যান্য", "ডায়াবেটিস বিস্কুট", 1.0, "সরাসরি টাকা", 0.0))
+        }
 
         var sortIdx = 0
         val itemsToInsert = seedItems.map { seed ->
@@ -575,6 +909,7 @@ class BazarRepository(private val db: AppDatabase) {
             if (purchases.isNotEmpty()) {
                 purchaseDao.insertPurchases(purchases)
             }
+            splitCombinedSpiceItemsIfNeeded()
         }
     }
 }

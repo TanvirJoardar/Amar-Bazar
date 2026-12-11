@@ -58,10 +58,10 @@ class PriceCalculatorTest {
 
     @Test
     fun testCase5_DirectItem() {
-        // DIRECT item (দারচিনি, এলাচ, তেজপাতা, ৳১৫০): shows only "সরাসরি টাকা" in list and no quantity input in unit tab
-        val rate = 150.0
+        // DIRECT item (দারচিনি, ৳৩০): shows only "সরাসরি টাকা" in list and no quantity input in unit tab
+        val rate = 30.0
         val est = PriceCalculator.calculateEstimated(rate, 1.0, "সরাসরি টাকা")
-        assertEquals(150.0, est, 0.001)
+        assertEquals(30.0, est, 0.001)
     }
 
     @Test

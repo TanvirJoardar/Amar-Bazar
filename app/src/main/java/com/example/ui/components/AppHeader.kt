@@ -13,8 +13,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChevronLeft
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -27,6 +26,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.domain.BengaliFormatter
@@ -38,6 +38,8 @@ fun AppHeader(
     currentMonthKey: String,
     showMonthSwitcher: Boolean = true,
     showSettingsIcon: Boolean = false,
+    titleEmoji: String = "🛒",
+    onMenuClick: (() -> Unit)? = null,
     onPreviousMonth: () -> Unit = {},
     onNextMonth: () -> Unit = {},
     onSettingsClick: () -> Unit = {}
@@ -45,26 +47,44 @@ fun AppHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left title: "🛒 " + screen title
+        // Left: optional hamburger button + emoji + screen title + settings icon
         Row(
+            modifier = Modifier.weight(1f),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
+            if (onMenuClick != null) {
+                IconButton(
+                    onClick = onMenuClick,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("hamburger_menu_btn")
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Menu,
+                        contentDescription = "মেনু খুলুন",
+                        tint = BazarTheme.colors.tx
+                    )
+                }
+            }
             Text(
-                text = "🛒 $title",
+                text = "$titleEmoji $title",
                 color = BazarTheme.colors.tx,
                 fontSize = 18.sp,
-                fontWeight = FontWeight.Bold
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = if (onMenuClick == null) 4.dp else 0.dp)
             )
             if (showSettingsIcon) {
                 IconButton(
                     onClick = onSettingsClick,
                     modifier = Modifier
-                        .size(36.dp)
+                        .size(48.dp)
                         .testTag("settings_button")
                 ) {
                     Icon(
