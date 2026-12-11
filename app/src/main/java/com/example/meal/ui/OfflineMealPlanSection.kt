@@ -25,11 +25,15 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.OfflineBolt
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -673,6 +677,15 @@ fun OfflineMealListContent(
         }
     }
 
+    var isMealListExpanded by remember(state.plan) { mutableStateOf(false) }
+    var isValidationReportExpanded by remember(state.plan) { mutableStateOf(false) }
+    LaunchedEffect(state.isGenerating) {
+        if (state.isGenerating) {
+            isMealListExpanded = false
+            isValidationReportExpanded = false
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Stats Row
         OfflineStatsRow(
@@ -871,20 +884,116 @@ fun OfflineMealListContent(
                 }
             }
 
-            OfflineColorLegend()
+            OutlinedButton(
+                onClick = { isMealListExpanded = !isMealListExpanded },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = if (isMealListExpanded) BazarTheme.colors.pr2 else BazarTheme.colors.card,
+                    contentColor = if (isMealListExpanded) BazarTheme.colors.pr else BazarTheme.colors.tx
+                ),
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = if (isMealListExpanded) BazarTheme.colors.pr else BazarTheme.colors.bd
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("offline_meal_list_toggle_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.RestaurantMenu,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(
+                    text = if (isMealListExpanded) {
+                        "মিল লিস্ট লুকান (${BengaliFormatter.toBengaliDigits(state.plan.size.toString())} দিন)"
+                    } else {
+                        "মিল লিস্ট দেখুন (${BengaliFormatter.toBengaliDigits(state.plan.size.toString())} দিন)"
+                    },
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Icon(
+                    imageVector = if (isMealListExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = if (isMealListExpanded) "সংকুচিত করুন" else "প্রসারিত করুন",
+                    modifier = Modifier.size(20.dp)
+                )
+            }
 
-            OfflineWeekSwitcherAndCards(
-                plan = state.plan,
-                dalMin = settings.dalMin,
-                selectedWeekIndex = state.selectedWeekIndex,
-                onSelectWeekIndex = onSelectWeekIndex
-            )
+            AnimatedVisibility(visible = isMealListExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OfflineColorLegend()
+
+                    OfflineWeekSwitcherAndCards(
+                        plan = state.plan,
+                        dalMin = settings.dalMin,
+                        selectedWeekIndex = state.selectedWeekIndex,
+                        onSelectWeekIndex = onSelectWeekIndex
+                    )
+                }
+            }
 
             state.report?.let { rep ->
-                OfflineValidationReportCard(
-                    report = rep,
-                    dalMin = settings.dalMin
-                )
+                val isReportValid = rep.isValid
+                OutlinedButton(
+                    onClick = { isValidationReportExpanded = !isValidationReportExpanded },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = when {
+                            isValidationReportExpanded && isReportValid -> BazarTheme.colors.pr2
+                            isValidationReportExpanded && !isReportValid -> BazarTheme.colors.deleteBg
+                            else -> BazarTheme.colors.card
+                        },
+                        contentColor = if (isReportValid) BazarTheme.colors.tx else BazarTheme.colors.rd
+                    ),
+                    border = BorderStroke(
+                        width = 1.dp,
+                        color = when {
+                            isValidationReportExpanded && isReportValid -> BazarTheme.colors.pr
+                            !isReportValid -> BazarTheme.colors.rd
+                            else -> BazarTheme.colors.bd
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("offline_validation_toggle_btn")
+                ) {
+                    Icon(
+                        imageVector = if (isReportValid) Icons.Default.CheckCircle else Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = if (isReportValid) BazarTheme.colors.pr else BazarTheme.colors.rd,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.size(8.dp))
+                    Text(
+                        text = if (isValidationReportExpanded) {
+                            "ভ্যালিডেশন স্ট্যাটাস লুকান"
+                        } else if (isReportValid) {
+                            "ভ্যালিডেশন স্ট্যাটাস দেখুন (সব পাস)"
+                        } else {
+                            "ভ্যালিডেশন স্ট্যাটাস দেখুন (${BengaliFormatter.toBengaliDigits(rep.errors.size.toString())}টি ত্রুটি)"
+                        },
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Icon(
+                        imageVector = if (isValidationReportExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (isValidationReportExpanded) "সংকুচিত করুন" else "প্রসারিত করুন",
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                AnimatedVisibility(visible = isValidationReportExpanded) {
+                    OfflineValidationReportCard(
+                        report = rep,
+                        dalMin = settings.dalMin
+                    )
+                }
             }
         }
     }

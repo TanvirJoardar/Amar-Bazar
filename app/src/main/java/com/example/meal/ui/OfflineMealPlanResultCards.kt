@@ -162,7 +162,11 @@ internal fun OfflineColorLegend() {
         "সালাদ" to palette.getValue("SALAD")
     )
 
-    AppCard(modifier = Modifier.fillMaxWidth()) {
+    AppCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("offline_color_legend")
+    ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 text = "রঙের পরিচিতি (আইটেম দীর্ঘক্ষণ চেপে ধরে ধরন দেখুন)",

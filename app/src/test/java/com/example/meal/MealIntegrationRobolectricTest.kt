@@ -979,11 +979,32 @@ class MealIntegrationRobolectricTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("offline_generate_btn").performScrollTo().performClick()
         assertTrue(generateClicked)
-        composeRule.onNodeWithTag("offline_day_card_${success.plan[7].date}").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithTag("offline_validation_report").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("offline_color_legend").assertDoesNotExist()
+        composeRule.onNodeWithTag("offline_day_card_${success.plan[7].date}").assertDoesNotExist()
+        composeRule.onNodeWithTag("offline_validation_report").assertDoesNotExist()
         composeRule.onNodeWithTag("offline_export_json_btn").performScrollTo()
+
+        // Toggle open to view legend, week switcher, and day cards
+        composeRule.onNodeWithTag("offline_meal_list_toggle_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("offline_day_card_${success.plan[7].date}").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("offline_color_legend").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("offline_week_tab_2").performScrollTo().assertIsDisplayed().performClick()
         assertEquals(2, selectedWeek)
+
+        // Toggle again to collapse meal list
+        composeRule.onNodeWithTag("offline_meal_list_toggle_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("offline_color_legend").assertDoesNotExist()
+        composeRule.onNodeWithTag("offline_day_card_${success.plan[7].date}").assertDoesNotExist()
+
+        // Toggle open to view validation report and toggle again to hide
+        composeRule.onNodeWithTag("offline_validation_toggle_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("offline_validation_report").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("offline_validation_toggle_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("offline_validation_report").assertDoesNotExist()
     }
 
     @Test
@@ -1117,6 +1138,9 @@ class MealIntegrationRobolectricTest {
                 )
             }
         }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("offline_day_card_${success.plan[0].date}").assertDoesNotExist()
+        composeRule.onNodeWithTag("offline_meal_list_toggle_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("offline_day_card_${success.plan[0].date}").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("meal_list_tab_saved").performClick()
